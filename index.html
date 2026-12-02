@@ -6,6 +6,7 @@
   <title>KeysReviewer — Image Review Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cstyle%3E.f%7Bstroke:%23e60000%7D.s%7Bfill:%23fff%7D.c%7Bfill:%231e8205%7D@media(prefers-color-scheme:dark)%7B.f%7Bstroke:%23ff4d4d%7D.s%7Bfill:%231e242b%7D.c%7Bfill:%2339d353%7D%7D%3C/style%3E%3Crect class='s' x='28' y='152' width='444' height='256' rx='12'/%3E%3Cline class='f' x1='185' y1='414' x2='85' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Cline class='f' x1='315' y1='414' x2='415' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Crect class='f' x='24' y='148' width='452' height='264' rx='22' fill='none' stroke-width='26'/%3E%3Cpath class='c' d='M74 210c21-22 44-40 59-40 22 0 65 45 94 94C295 148 388 48 484 6 385 112 292 235 226 374c-9 16-24 18-38 2-33-56-72-118-114-166Z'/%3E%3C/svg%3E" />
   <style>
     :root {
       color-scheme: dark;
@@ -17,11 +18,11 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Custom subtle scrollbars */
+    /* Subtle dark scrollbars */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -37,7 +38,7 @@
       background: #3f3f46;
     }
 
-    /* Auto-hiding overlay controls */
+    /* Auto-hiding stage overlay controls */
     .stage-overlay-control {
       transition: opacity 0.3s ease, transform 0.25s ease, background-color 0.2s ease;
     }
@@ -49,7 +50,7 @@
       cursor: none;
     }
 
-    /* Fullscreen fallback & native fullscreen styling */
+    /* Native Fullscreen & Pseudo-Fullscreen Fallback (for restricted iframes) */
     #stageWrapper:fullscreen,
     #stageWrapper:-webkit-full-screen,
     #stageWrapper.pseudo-fullscreen {
@@ -61,7 +62,7 @@
       background-color: #000000 !important;
     }
 
-    /* Drag & drop pulse border */
+    /* Global drag & drop active state */
     .drop-active {
       pointer-events: all !important;
       opacity: 1 !important;
@@ -86,7 +87,38 @@
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 pointer-events-none"></div>
 
   <!-- ===================================================================== -->
-  <!-- PIN / PASSCODE LOCK OVERLAY (Remembers Device via localStorage)       -->
+  <!-- BLOCKING UPLOAD PROGRESS MODAL (Prevents Accidental Interruption)     -->
+  <!-- ===================================================================== -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-[105] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
+    <div class="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3.5 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0">
+          <div class="w-5 h-5 border-2 border-sky-400/30 border-t-sky-400 rounded-full animate-spin"></div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-semibold text-white">Uploading Images...</h3>
+            <span id="uploadModalCounter" class="text-xs font-mono bg-zinc-900 text-sky-300 border border-zinc-800 px-2 py-0.5 rounded-md shrink-0">
+              1 / 1
+            </span>
+          </div>
+          <p id="uploadModalFilename" class="text-xs text-zinc-400 truncate mt-0.5">Preparing files...</p>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-2 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800/80 mb-3">
+        <div id="uploadModalBar" class="h-full bg-sky-400 rounded-full transition-all duration-200 ease-out" style="width: 0%"></div>
+      </div>
+
+      <p class="text-[11px] text-zinc-500 text-center">
+        Please wait — do not close or refresh this window until the upload finishes.
+      </p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PIN / PASSCODE LOCK OVERLAY (Remembers Machine via localStorage)      -->
   <!-- ===================================================================== -->
   <div id="pinGateModal" class="hidden fixed inset-0 z-[100] bg-black flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-zinc-950 border border-zinc-800/90 rounded-2xl p-7 shadow-2xl">
@@ -140,7 +172,7 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
       </svg>
       <p class="text-lg font-medium text-white">Drop images to add to review batch</p>
-      <p class="text-xs text-zinc-400 mt-1">Images will be uploaded and sorted alphabetically by filename</p>
+      <p class="text-xs text-zinc-400 mt-1">New files sort alphabetically and append cleanly to your sequence</p>
     </div>
   </div>
 
@@ -156,18 +188,18 @@
       <span id="headerFilename" class="text-sm font-medium text-zinc-100 truncate select-text" title="">
         No images loaded
       </span>
-      <span id="uploadProgressBadge" class="hidden text-xs bg-blue-500/15 text-blue-300 border border-blue-500/30 px-2.5 py-0.5 rounded-full shrink-0 animate-pulse">
+      <span id="uploadProgressBadge" class="hidden text-xs bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2.5 py-0.5 rounded-full shrink-0 animate-pulse">
         Uploading...
       </span>
     </div>
 
     <!-- Right: Actions -->
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-      <!-- Cloud Connection Status / Setup Button -->
+      <!-- Cloud Connection Status Button -->
       <button
         id="cloudStatusBtn"
         type="button"
-        title="Backend Sync Status & Setup"
+        title="Workspace Sync Status"
         class="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-zinc-800/90 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
       >
         <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -591,14 +623,14 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- SUPABASE CONNECTION & CONFIG MODAL                                    -->
+  <!-- SUPABASE CONNECTION & WORKSPACE SYNC STATUS MODAL                     -->
   <!-- ===================================================================== -->
   <div id="setupModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <div>
-          <h3 class="text-base font-semibold text-white">Cloud Sync & Workspace Settings</h3>
-          <p class="text-xs text-zinc-400 mt-0.5">Connect Supabase for real-time shared persistence across laptops</p>
+          <h3 class="text-base font-semibold text-white">Workspace Sync Status</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Real-time cloud persistence & workstation lock</p>
         </div>
         <button id="closeSetupBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -607,56 +639,90 @@
         </button>
       </div>
 
-      <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs text-zinc-300 leading-relaxed mb-4">
-        <strong class="text-white">Tip for GitHub Pages:</strong> Once you paste your Supabase URL and Anon Key directly into <code class="text-sky-300">APP_CONFIG</code> at the top of <code class="text-sky-300">index.html</code>, your producer and designer won't need to configure anything—they only enter the Team Passcode once! You can also test your keys below right now.
-      </div>
-
-      <form id="setupForm" class="space-y-3.5">
-        <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Supabase Project URL</label>
-          <input
-            id="cfgUrlInput"
-            type="url"
-            placeholder="https://your-project-id.supabase.co"
-            class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none select-text"
-          />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-zinc-300 mb-1">Supabase Anon Public Key</label>
-          <input
-            id="cfgKeyInput"
-            type="text"
-            placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-            class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none select-text"
-          />
+      <!-- Automatically shown when APP_CONFIG is hardcoded in index.html (hides URL & API Key from UI) -->
+      <div id="productionStatusSection" class="hidden space-y-4">
+        <div class="p-4 rounded-xl bg-emerald-950/25 border border-emerald-900/50 flex items-start gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 mt-1 shrink-0"></span>
+          <div class="text-xs text-zinc-300 leading-relaxed">
+            <p class="font-semibold text-white">KeysReviewer Cloud Sync Active</p>
+            <p class="text-zinc-400 mt-0.5">
+              Images, revision notes, and thumbnail order are syncing automatically across all workstations.
+            </p>
+          </div>
         </div>
 
-        <div class="flex items-center justify-between pt-3 border-t border-zinc-900 gap-2">
+        <div class="flex items-center justify-between pt-2 border-t border-zinc-900 gap-2">
           <button
-            id="lockDeviceNowBtn"
+            id="lockDeviceProdBtn"
             type="button"
-            class="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition cursor-pointer"
+            class="px-3.5 py-2 rounded-xl text-xs text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition cursor-pointer"
           >
             Forget Passcode on This Machine
           </button>
-
-          <div class="flex items-center gap-2">
-            <button
-              id="useLocalDemoBtn"
-              type="button"
-              class="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
-            >
-              Use Local Demo
-            </button>
-            <button
-              type="submit"
-              class="px-4 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black transition cursor-pointer"
-            >
-              Save & Connect
-            </button>
-          </div>
+          <button
+            id="doneStatusBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black transition cursor-pointer"
+          >
+            Done
+          </button>
         </div>
-      </form>
+      </div>
+
+      <!-- Only shown when APP_CONFIG in index.html is still blank (initial testing) -->
+      <div id="setupCredentialsSection">
+        <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs text-zinc-300 leading-relaxed mb-4">
+          <strong class="text-white">Setup Mode:</strong> Paste your Supabase URL and Publishable Key into <code class="text-sky-300">APP_CONFIG</code> inside <code class="text-sky-300">index.html</code> to lock in cloud sync and hide this setup form for your team.
+        </div>
+
+        <form id="setupForm" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-zinc-300 mb-1">Supabase Project URL</label>
+            <input
+              id="cfgUrlInput"
+              type="url"
+              placeholder="https://your-project-id.supabase.co"
+              class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none select-text"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-300 mb-1">Supabase Publishable / Anon Key</label>
+            <input
+              id="cfgKeyInput"
+              type="password"
+              autocomplete="off"
+              placeholder="sb_publishable_..."
+              class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none select-text"
+            />
+          </div>
+
+          <div class="flex items-center justify-between pt-3 border-t border-zinc-900 gap-2">
+            <button
+              id="lockDeviceNowBtn"
+              type="button"
+              class="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition cursor-pointer"
+            >
+              Forget Passcode on This Machine
+            </button>
+
+            <div class="flex items-center gap-2">
+              <button
+                id="useLocalDemoBtn"
+                type="button"
+                class="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+              >
+                Use Local Demo
+              </button>
+              <button
+                type="submit"
+                class="px-4 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black transition cursor-pointer"
+              >
+                Save & Connect
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -668,18 +734,13 @@
      * ========================================================================
      * 1. TEAM DEPLOYMENT CONFIGURATION (EDIT BEFORE PUSHING TO GITHUB PAGES)
      * ========================================================================
-     * Paste your Supabase Project URL and Anon Key below so everyone visiting
-     * your GitHub Pages link connects automatically with zero setup.
-     *
-     * Note on Passcode:
-     * - If you setup the `app_settings` table in Supabase (included in our SQL
-     *   guide), the passcode is verified against Supabase so it isn't even
-     *   visible in page source!
-     * - Otherwise, `FALLBACK_TEAM_PIN` below is used (set to "" to disable PIN).
+     * Paste your Supabase Project URL and Publishable/Anon Key below so everyone
+     * visiting your GitHub Pages link connects automatically with zero setup,
+     * and the credential inputs stay hidden in the UI.
      */
     const APP_CONFIG = {
-      SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co",          // e.g. "https://xyzcompany.supabase.co"
-      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",     // e.g. "eyJhbGciOiJIUzI1NiIs..."
+      SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co",          // e.g. "https://hnyedjjhgmmj...supabase.co"
+      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",     // e.g. "sb_publishable_..."
       BUCKET_NAME: "review-images",
       FALLBACK_TEAM_PIN: ""  // Used in Local Demo or if app_settings row is absent
     };
@@ -700,12 +761,13 @@
       mode: "local", // 'supabase' | 'local'
       supabase: null,
       realtimeChannel: null,
-      items: [], // Ordered by sort_order then filename: { id, filename, storage_path, image_url, notes, sort_order, updated_at }
+      items: [], // Ordered by sort_order then filename
       currentIndex: 0,
-      viewMode: sessionStorage.getItem(STORAGE_KEYS.SESSION_VIEW_MODE) || "single", // 'single' | 'grid'
+      viewMode: sessionStorage.getItem(STORAGE_KEYS.SESSION_VIEW_MODE) || "single",
       sidebarOpen: sessionStorage.getItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN) !== "false",
       isFullscreen: false,
       fsDrawerOpen: false,
+      isUploading: false,
       saveTimer: null,
       idleTimer: null,
       expectedPin: APP_CONFIG.FALLBACK_TEAM_PIN,
@@ -714,10 +776,15 @@
     };
 
     // ========================================================================
-    // 3. DOM ELEMENTS
+    // 3. DOM ELEMENT REFERENCES
     // ========================================================================
     const els = {
       toastContainer: document.getElementById("toastContainer"),
+      uploadModal: document.getElementById("uploadModal"),
+      uploadModalCounter: document.getElementById("uploadModalCounter"),
+      uploadModalFilename: document.getElementById("uploadModalFilename"),
+      uploadModalBar: document.getElementById("uploadModalBar"),
+
       pinGateModal: document.getElementById("pinGateModal"),
       pinForm: document.getElementById("pinForm"),
       pinInput: document.getElementById("pinInput"),
@@ -745,11 +812,8 @@
 
       emptyState: document.getElementById("emptyState"),
       emptyDropBox: document.getElementById("emptyDropBox"),
-      singleViewSection: document.getElementById("singleViewSection"),
-      gridViewSection: document.getElementById("gridViewSection"),
-      thumbnailsGrid: document.getElementById("thumbnailsGrid"),
-      sortAzBtn: document.getElementById("sortAzBtn"),
 
+      singleViewSection: document.getElementById("singleViewSection"),
       stageWrapper: document.getElementById("stageWrapper"),
       stageImage: document.getElementById("stageImage"),
       imageSpinner: document.getElementById("imageSpinner"),
@@ -757,7 +821,6 @@
       fsFilenameOverlay: document.getElementById("fsFilenameOverlay"),
       fsCounter: document.getElementById("fsCounter"),
       fsFilename: document.getElementById("fsFilename"),
-
       fsNotesToggleBtn: document.getElementById("fsNotesToggleBtn"),
       fsNoteBadgeDot: document.getElementById("fsNoteBadgeDot"),
       deleteCurrentBtn: document.getElementById("deleteCurrentBtn"),
@@ -780,6 +843,10 @@
       saveStatusLabel: document.getElementById("saveStatusLabel"),
       notesTextarea: document.getElementById("notesTextarea"),
 
+      gridViewSection: document.getElementById("gridViewSection"),
+      sortAzBtn: document.getElementById("sortAzBtn"),
+      thumbnailsGrid: document.getElementById("thumbnailsGrid"),
+
       deleteSingleModal: document.getElementById("deleteSingleModal"),
       deleteSingleFilename: document.getElementById("deleteSingleFilename"),
       deleteSingleNoteWarning: document.getElementById("deleteSingleNoteWarning"),
@@ -796,6 +863,10 @@
 
       setupModal: document.getElementById("setupModal"),
       closeSetupBtn: document.getElementById("closeSetupBtn"),
+      productionStatusSection: document.getElementById("productionStatusSection"),
+      lockDeviceProdBtn: document.getElementById("lockDeviceProdBtn"),
+      doneStatusBtn: document.getElementById("doneStatusBtn"),
+      setupCredentialsSection: document.getElementById("setupCredentialsSection"),
       setupForm: document.getElementById("setupForm"),
       cfgUrlInput: document.getElementById("cfgUrlInput"),
       cfgKeyInput: document.getElementById("cfgKeyInput"),
@@ -807,13 +878,14 @@
     // 4. LOCAL INDEXEDDB FALLBACK (Works immediately before Supabase setup)
     // ========================================================================
     const LocalDB = {
-      dbName: "ImageReviewStudioLocalDB",
-      storeName: "items",
+      dbName: "KeysReviewerLocalDB",
+      storeName: "review_items",
+
       open() {
         return new Promise((resolve, reject) => {
           const req = indexedDB.open(this.dbName, 1);
-          req.onupgradeneeded = () => {
-            const db = req.result;
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
             if (!db.objectStoreNames.contains(this.storeName)) {
               db.createObjectStore(this.storeName, { keyPath: "id" });
             }
@@ -822,116 +894,133 @@
           req.onerror = () => reject(req.error);
         });
       },
+
       async getAll() {
-        const db = await this.open();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction(this.storeName, "readonly");
-          const req = tx.objectStore(this.storeName).getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
-        });
+        try {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, "readonly");
+            const req = tx.objectStore(this.storeName).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (err) {
+          console.error("IndexedDB getAll error:", err);
+          return [];
+        }
       },
+
       async put(item) {
-        const db = await this.open();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction(this.storeName, "readwrite");
-          tx.objectStore(this.storeName).put(item);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
+        try {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, "readwrite");
+            tx.objectStore(this.storeName).put(item);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.error("IndexedDB put error:", err);
+        }
       },
+
       async delete(id) {
-        const db = await this.open();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction(this.storeName, "readwrite");
-          tx.objectStore(this.storeName).delete(id);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
+        try {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, "readwrite");
+            tx.objectStore(this.storeName).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.error("IndexedDB delete error:", err);
+        }
       },
+
       async clear() {
-        const db = await this.open();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction(this.storeName, "readwrite");
-          tx.objectStore(this.storeName).clear();
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
+        try {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, "readwrite");
+            tx.objectStore(this.storeName).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.error("IndexedDB clear error:", err);
+        }
       }
     };
 
     // ========================================================================
-    // 5. UTILITY HELPERS
+    // 5. HELPER UTILITIES
     // ========================================================================
-    function sortAlphabetically(list) {
-      return [...list].sort((a, b) =>
-        a.filename.localeCompare(b.filename, undefined, { numeric: true, sensitivity: "base" })
-      );
-    }
-
-    function sortItems(list) {
-      return [...list].sort((a, b) => {
-        const orderA = typeof a.sort_order === "number" ? a.sort_order : Number.MAX_SAFE_INTEGER;
-        const orderB = typeof b.sort_order === "number" ? b.sort_order : Number.MAX_SAFE_INTEGER;
-        if (orderA !== orderB) return orderA - orderB;
-        return a.filename.localeCompare(b.filename, undefined, { numeric: true, sensitivity: "base" });
-      });
-    }
-
     function showToast(message, isError = false) {
       const toast = document.createElement("div");
-      toast.className = `px-4 py-2 rounded-xl text-xs font-medium shadow-2xl border backdrop-blur-md transition-opacity duration-300 ${
+      toast.className = `px-4 py-2 rounded-xl text-xs font-medium shadow-xl border backdrop-blur-md transition-all duration-200 ${
         isError
-          ? "bg-red-950/90 text-red-200 border-red-800/80"
-          : "bg-zinc-900/95 text-zinc-100 border-zinc-700/80"
+          ? "bg-red-950/90 border-red-800 text-red-200"
+          : "bg-zinc-900/95 border-zinc-700 text-zinc-100"
       }`;
       toast.textContent = message;
       els.toastContainer.appendChild(toast);
       setTimeout(() => {
         toast.style.opacity = "0";
-        setTimeout(() => toast.remove(), 300);
-      }, 2800);
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
     }
 
-    async function hashPin(pin) {
-      const msgBuffer = new TextEncoder().encode("img_studio_salt_" + pin);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map(b => b.toString(16).padStart(2, "0"))
-        .join("");
+    function sortItems(list) {
+      return [...list].sort((a, b) => {
+        const orderA = typeof a.sort_order === "number" ? a.sort_order : 0;
+        const orderB = typeof b.sort_order === "number" ? b.sort_order : 0;
+        if (orderA !== orderB) return orderA - orderB;
+        return (a.filename || "").localeCompare(b.filename || "", undefined, {
+          numeric: true,
+          sensitivity: "base"
+        });
+      });
     }
 
     function fileToDataUrl(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
+        reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
       });
     }
 
-    function setSaveStatus(text, isSaving = false) {
-      els.saveStatusLabel.textContent = text;
-      els.fsSaveIndicator.textContent = text;
-      els.saveStatusLabel.className = isSaving
-        ? "text-[11px] text-sky-400 shrink-0"
-        : "text-[11px] text-zinc-500 shrink-0";
+    function hashPinToken(pin) {
+      let hash = 5381;
+      const str = `kr_v1_${pin}`;
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) + hash) + str.charCodeAt(i);
+      }
+      return String(hash >>> 0);
     }
 
-    function updateCloudBadge(status, label) {
-      els.cloudStatusText.textContent = label;
-      if (status === "connected") {
+    function updateCloudBadge(mode, text) {
+      if (mode === "supabase") {
         els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-emerald-400";
-      } else if (status === "error") {
+        els.cloudStatusText.textContent = text || "Supabase Live";
+      } else if (mode === "error") {
         els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-red-400";
+        els.cloudStatusText.textContent = text || "Sync Error";
       } else {
         els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-amber-400";
+        els.cloudStatusText.textContent = text || "Local Demo";
       }
     }
 
     // ========================================================================
     // 6. BACKEND INITIALIZATION & PASSCODE GATE
     // ========================================================================
+    function isHardcodedConfigActive() {
+      return Boolean(APP_CONFIG.SUPABASE_URL.trim() && APP_CONFIG.SUPABASE_ANON_KEY.trim());
+    }
+
     function getEffectiveCredentials() {
       const url = (APP_CONFIG.SUPABASE_URL || localStorage.getItem(STORAGE_KEYS.SAVED_SB_URL) || "").trim();
       const key = (APP_CONFIG.SUPABASE_ANON_KEY || localStorage.getItem(STORAGE_KEYS.SAVED_SB_KEY) || "").trim();
@@ -944,33 +1033,45 @@
         state.realtimeChannel = null;
       }
 
+      const hardcoded = isHardcodedConfigActive();
+      els.productionStatusSection.classList.toggle("hidden", !hardcoded);
+      els.setupCredentialsSection.classList.toggle("hidden", hardcoded);
+
       const { url, key } = getEffectiveCredentials();
-      els.cfgUrlInput.value = url;
-      els.cfgKeyInput.value = key;
+      // Never populate hardcoded credentials into DOM input boxes
+      if (hardcoded) {
+        els.cfgUrlInput.value = "";
+        els.cfgKeyInput.value = "";
+      } else {
+        els.cfgUrlInput.value = url;
+        els.cfgKeyInput.value = key;
+      }
 
       if (url && key && window.supabase) {
         try {
           state.supabase = window.supabase.createClient(url, key);
           state.mode = "supabase";
 
-          // Optional: Fetch team_pin from Supabase app_settings table if present
-          const { data: pinRow } = await state.supabase
+          // Fetch optional off-source team PIN from app_settings
+          const { data: pinData, error: pinErr } = await state.supabase
             .from("app_settings")
             .select("value")
             .eq("key", "team_pin")
             .maybeSingle();
 
-          if (pinRow && typeof pinRow.value === "string") {
-            state.expectedPin = pinRow.value;
+          if (!pinErr && pinData && typeof pinData.value === "string") {
+            state.expectedPin = pinData.value;
           } else {
             state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
           }
 
-          updateCloudBadge("connected", "Supabase Live");
+          updateCloudBadge("supabase", "Supabase Live");
         } catch (err) {
-          console.error("Supabase init error:", err);
+          console.error("Supabase initialization error:", err);
           state.mode = "local";
-          updateCloudBadge("error", "Sync Error");
+          state.supabase = null;
+          state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
+          updateCloudBadge("error", "Local Fallback");
         }
       } else {
         state.mode = "local";
@@ -978,80 +1079,62 @@
         state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
         updateCloudBadge("local", "Local Demo");
       }
+
+      await verifyDevicePasscodeGate();
     }
 
     async function verifyDevicePasscodeGate() {
       const requiredPin = (state.expectedPin || "").trim();
       if (!requiredPin) {
         els.pinGateModal.classList.add("hidden");
-        return true;
+        await loadWorkspaceData();
+        return;
       }
 
-      const expectedHash = await hashPin(requiredPin);
-      const savedHash = localStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
-      const sessionUnlocked = sessionStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
+      const expectedHash = hashPinToken(requiredPin);
+      const savedLocal = localStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
+      const savedSession = sessionStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
 
-      if (savedHash === expectedHash || sessionUnlocked === expectedHash) {
+      if (savedLocal === expectedHash || savedSession === expectedHash) {
         els.pinGateModal.classList.add("hidden");
-        return true;
+        await loadWorkspaceData();
+      } else {
+        els.pinInput.value = "";
+        els.pinError.classList.add("hidden");
+        els.pinGateModal.classList.remove("hidden");
+        setTimeout(() => els.pinInput.focus(), 60);
       }
-
-      // Show PIN Gate
-      els.pinGateModal.classList.remove("hidden");
-      setTimeout(() => els.pinInput.focus(), 50);
-
-      return new Promise(resolve => {
-        els.pinForm.onsubmit = async (e) => {
-          e.preventDefault();
-          const entered = els.pinInput.value.trim();
-          if (entered === requiredPin) {
-            const hash = await hashPin(requiredPin);
-            if (els.rememberDeviceCheckbox.checked) {
-              localStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, hash);
-            } else {
-              sessionStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, hash);
-            }
-            els.pinError.classList.add("hidden");
-            els.pinInput.value = "";
-            els.pinGateModal.classList.add("hidden");
-            resolve(true);
-          } else {
-            els.pinError.classList.remove("hidden");
-            els.pinInput.select();
-          }
-        };
-      });
     }
 
     // ========================================================================
-    // 7. DATA LOADING & REAL-TIME SUBSCRIPTION
+    // 7. DATA LOADING & REALTIME SUBSCRIPTIONS
     // ========================================================================
-    async function loadAllItems(preserveActiveFilename = true) {
-      const previousActiveFilename = preserveActiveFilename
-        ? (state.items[state.currentIndex]?.filename || sessionStorage.getItem(STORAGE_KEYS.SESSION_LAST_FILE))
-        : null;
+    async function loadWorkspaceData() {
+      const lastFilename = sessionStorage.getItem(STORAGE_KEYS.SESSION_LAST_FILE);
 
       if (state.mode === "supabase" && state.supabase) {
-        const { data, error } = await state.supabase
-          .from("review_items")
-          .select("*");
+        try {
+          const { data, error } = await state.supabase
+            .from("review_items")
+            .select("*");
 
-        if (error) {
-          console.error("Failed loading review_items:", error);
-          updateCloudBadge("error", "DB Setup Needed");
-        } else {
+          if (error) throw error;
           state.items = sortItems(data || []);
-          updateCloudBadge("connected", "Supabase Live");
+          subscribeToRealtimeChanges();
+        } catch (err) {
+          console.error("Failed loading Supabase items:", err);
+          showToast(`Database error: ${err.message || "Check SQL setup"}`, true);
+          updateCloudBadge("error", "DB Error");
+          state.items = [];
         }
       } else {
-        const localData = await LocalDB.getAll();
-        state.items = sortItems(localData);
+        const localItems = await LocalDB.getAll();
+        state.items = sortItems(localItems);
       }
 
-      // Restore exact image index if accidental refresh happened
-      if (previousActiveFilename && state.items.length > 0) {
-        const foundIdx = state.items.findIndex(item => item.filename === previousActiveFilename);
-        state.currentIndex = foundIdx >= 0 ? foundIdx : Math.min(state.currentIndex, state.items.length - 1);
+      if (lastFilename && state.items.length > 0) {
+        const idx = state.items.findIndex(i => i.filename === lastFilename);
+        state.currentIndex = idx >= 0 ? idx : 0;
       } else {
         state.currentIndex = 0;
       }
@@ -1059,315 +1142,326 @@
       renderWorkspace();
     }
 
-    function subscribeRealtime() {
-      if (state.mode !== "supabase" || !state.supabase) return;
+    function subscribeToRealtimeChanges() {
+      if (!state.supabase) return;
+      if (state.realtimeChannel) {
+        state.supabase.removeChannel(state.realtimeChannel);
+      }
 
       state.realtimeChannel = state.supabase
-        .channel("review_items_live_sync")
+        .channel("keys_reviewer_live_sync")
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "review_items" },
           (payload) => {
-            handleRealtimeEvent(payload);
+            const activeItem = state.items[state.currentIndex];
+            const activeId = activeItem?.id;
+
+            if (payload.eventType === "INSERT") {
+              const incoming = payload.new;
+              const exists = state.items.some(i => i.id === incoming.id);
+              if (!exists) {
+                state.items = sortItems([...state.items, incoming]);
+              }
+            } else if (payload.eventType === "UPDATE") {
+              const updated = payload.new;
+              state.items = sortItems(
+                state.items.map(i => (i.id === updated.id ? updated : i))
+              );
+
+              // Update visible textareas only if user isn't actively typing in them
+              if (activeId && updated.id === activeId) {
+                const isTypingNormal = document.activeElement === els.notesTextarea;
+                const isTypingFs = document.activeElement === els.fsNotesTextarea;
+                if (!isTypingNormal) els.notesTextarea.value = updated.notes || "";
+                if (!isTypingFs) els.fsNotesTextarea.value = updated.notes || "";
+                els.fsNoteBadgeDot.classList.toggle("hidden", !(updated.notes && updated.notes.trim()));
+              }
+            } else if (payload.eventType === "DELETE") {
+              const removedId = payload.old?.id;
+              state.items = state.items.filter(i => i.id !== removedId);
+            }
+
+            // Preserve active image position if it still exists
+            if (activeId && state.items.length > 0) {
+              const nextIdx = state.items.findIndex(i => i.id === activeId);
+              if (nextIdx >= 0) {
+                state.currentIndex = nextIdx;
+              } else {
+                state.currentIndex = Math.min(state.currentIndex, state.items.length - 1);
+              }
+            } else {
+              state.currentIndex = 0;
+            }
+
+            if (!state.isUploading) {
+              renderWorkspace(true);
+            }
           }
         )
         .subscribe();
     }
 
-    function handleRealtimeEvent(payload) {
-      const currentActiveId = state.items[state.currentIndex]?.id;
-      const isActivelyTyping =
-        document.activeElement === els.notesTextarea ||
-        document.activeElement === els.fsNotesTextarea;
-
-      if (payload.eventType === "INSERT") {
-        const exists = state.items.some(i => i.id === payload.new.id);
-        if (!exists) {
-          state.items = sortItems([...state.items, payload.new]);
-          if (currentActiveId) {
-            const idx = state.items.findIndex(i => i.id === currentActiveId);
-            if (idx >= 0) state.currentIndex = idx;
-          }
-          renderWorkspace();
-        }
-      } else if (payload.eventType === "UPDATE") {
-        const existingIdx = state.items.findIndex(i => i.id === payload.new.id);
-        if (existingIdx >= 0) {
-          const wasCurrentItem = state.items[existingIdx].id === currentActiveId;
-          state.items[existingIdx] = { ...state.items[existingIdx], ...payload.new };
-          state.items = sortItems(state.items);
-
-          if (currentActiveId) {
-            const newActiveIdx = state.items.findIndex(i => i.id === currentActiveId);
-            if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
-          }
-
-          // Update textarea live for Designer/Producer unless they are actively mid-keystroke on this exact note
-          if (wasCurrentItem && !isActivelyTyping) {
-            els.notesTextarea.value = payload.new.notes || "";
-            els.fsNotesTextarea.value = payload.new.notes || "";
-          }
-
-          renderHeaderReference();
-          els.prevBtn.disabled = state.currentIndex <= 0;
-          els.nextBtn.disabled = state.currentIndex >= state.items.length - 1;
-          updateNoteIndicatorsOnly();
-          if (state.viewMode === "grid") renderGrid();
-        }
-      } else if (payload.eventType === "DELETE") {
-        state.items = state.items.filter(i => i.id !== payload.old.id);
-        if (currentActiveId && currentActiveId !== payload.old.id) {
-          const keptIdx = state.items.findIndex(i => i.id === currentActiveId);
-          if (keptIdx >= 0) state.currentIndex = keptIdx;
-        } else if (state.currentIndex >= state.items.length) {
-          state.currentIndex = Math.max(0, state.items.length - 1);
-        }
-        renderWorkspace();
-      }
-    }
-
     // ========================================================================
-    // 8. IMAGE UPLOADING (Single or Multiple, Preserves Custom Order)
+    // 8. IMAGE UPLOADING (Blocking Modal + Alphabetical Batch Append)
     // ========================================================================
     async function handleFilesUpload(fileList) {
+      if (state.isUploading) return;
       const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
       if (files.length === 0) return;
+
+      // Flush any unsaved note before modifying batch
+      await flushPendingNoteSave();
 
       const wasEmpty = state.items.length === 0;
       const previousFilename = state.items[state.currentIndex]?.filename;
 
-      els.uploadProgressBadge.classList.remove("hidden");
-      let uploadedCount = 0;
-
-      // Sort incoming batch alphabetically first
-      files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+      // Sort incoming files alphabetically
+      files.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+      );
       const firstUploadedFilename = files[0].name;
 
-      // Determine starting sort_order so new drops append cleanly after any custom arrangement
-      let nextSortOrder = state.items.reduce(
-        (max, item, idx) => Math.max(max, typeof item.sort_order === "number" ? item.sort_order : idx),
-        -1
-      ) + 1;
+      // Open blocking upload progress modal
+      state.isUploading = true;
+      els.uploadProgressBadge.classList.remove("hidden");
+      els.uploadModalCounter.textContent = `0 / ${files.length}`;
+      els.uploadModalFilename.textContent = "Starting upload...";
+      els.uploadModalBar.style.width = "4%";
+      els.uploadModal.classList.remove("hidden");
 
-      for (const file of files) {
-        uploadedCount++;
-        els.uploadProgressBadge.textContent = `Uploading ${uploadedCount} / ${files.length}...`;
+      let uploadedCount = 0;
+      let nextSortOrder =
+        state.items.reduce(
+          (max, item, idx) => Math.max(max, typeof item.sort_order === "number" ? item.sort_order : idx),
+          -1
+        ) + 1;
 
-        // Check if an image with the exact same filename already exists (replace image, keep notes & sort_order!)
-        const existingItem = state.items.find(
-          i => i.filename.toLowerCase() === file.name.toLowerCase()
-        );
+      try {
+        for (const file of files) {
+          uploadedCount++;
+          const progressText = `${uploadedCount} / ${files.length}`;
+          els.uploadProgressBadge.textContent = `Uploading ${progressText}...`;
+          els.uploadModalCounter.textContent = progressText;
+          els.uploadModalFilename.textContent = file.name;
+          els.uploadModalBar.style.width = `${Math.max(
+            6,
+            Math.round(((uploadedCount - 0.5) / files.length) * 100)
+          )}%`;
 
-        if (state.mode === "supabase" && state.supabase) {
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          const storagePath = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`;
+          // Replace image while keeping notes & sort_order if exact filename matches
+          const existingItem = state.items.find(
+            i => i.filename.toLowerCase() === file.name.toLowerCase()
+          );
 
-          const { error: uploadErr } = await state.supabase.storage
-            .from(APP_CONFIG.BUCKET_NAME)
-            .upload(storagePath, file, { cacheControl: "3600", upsert: false });
+          if (state.mode === "supabase" && state.supabase) {
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const storagePath = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`;
 
-          if (uploadErr) {
-            console.error("Storage upload error:", uploadErr);
-            showToast(`Upload failed for ${file.name}: ${uploadErr.message}`, true);
-            continue;
-          }
+            const { error: uploadErr } = await state.supabase.storage
+              .from(APP_CONFIG.BUCKET_NAME)
+              .upload(storagePath, file, { cacheControl: "3600", upsert: false });
 
-          const { data: publicUrlData } = state.supabase.storage
-            .from(APP_CONFIG.BUCKET_NAME)
-            .getPublicUrl(storagePath);
-
-          const publicUrl = publicUrlData.publicUrl;
-
-          if (existingItem) {
-            if (existingItem.storage_path) {
-              await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove([existingItem.storage_path]);
+            if (uploadErr) {
+              console.error("Storage upload error:", uploadErr);
+              showToast(`Upload failed for ${file.name}: ${uploadErr.message}`, true);
+              continue;
             }
-            const { data: updatedRow } = await state.supabase
-              .from("review_items")
-              .update({
-                filename: file.name,
-                storage_path: storagePath,
-                image_url: publicUrl,
-                updated_at: new Date().toISOString()
-              })
-              .eq("id", existingItem.id)
-              .select()
-              .single();
 
-            if (updatedRow) {
-              state.items = state.items.map(i => (i.id === existingItem.id ? updatedRow : i));
-            }
-          } else {
-            const assignedOrder = nextSortOrder++;
-            let { data: insertedRow, error: insertErr } = await state.supabase
-              .from("review_items")
-              .insert({
-                filename: file.name,
-                storage_path: storagePath,
-                image_url: publicUrl,
-                notes: "",
-                sort_order: assignedOrder
-              })
-              .select()
-              .single();
+            const { data: publicUrlData } = state.supabase.storage
+              .from(APP_CONFIG.BUCKET_NAME)
+              .getPublicUrl(storagePath);
 
-            // Fallback in case user ran an older SQL schema without sort_order column
-            if (insertErr && String(insertErr.message || "").includes("sort_order")) {
-              const fallbackRes = await state.supabase
+            const publicUrl = publicUrlData.publicUrl;
+
+            if (existingItem) {
+              if (existingItem.storage_path) {
+                await state.supabase.storage
+                  .from(APP_CONFIG.BUCKET_NAME)
+                  .remove([existingItem.storage_path]);
+              }
+              const { data: updatedRow } = await state.supabase
+                .from("review_items")
+                .update({
+                  filename: file.name,
+                  storage_path: storagePath,
+                  image_url: publicUrl,
+                  updated_at: new Date().toISOString()
+                })
+                .eq("id", existingItem.id)
+                .select()
+                .single();
+
+              if (updatedRow) {
+                state.items = state.items.map(i => (i.id === existingItem.id ? updatedRow : i));
+              }
+            } else {
+              const assignedOrder = nextSortOrder++;
+              let { data: insertedRow, error: insertErr } = await state.supabase
                 .from("review_items")
                 .insert({
                   filename: file.name,
                   storage_path: storagePath,
                   image_url: publicUrl,
-                  notes: ""
+                  notes: "",
+                  sort_order: assignedOrder
                 })
                 .select()
                 .single();
-              insertedRow = fallbackRes.data;
-              insertErr = fallbackRes.error;
-            }
 
-            if (!insertErr && insertedRow) {
-              const alreadyAddedByRealtime = state.items.some(i => i.id === insertedRow.id);
-              if (!alreadyAddedByRealtime) {
-                state.items.push(insertedRow);
+              // Safe fallback if older schema lacked sort_order
+              if (insertErr && String(insertErr.message || "").includes("sort_order")) {
+                const fallbackRes = await state.supabase
+                  .from("review_items")
+                  .insert({
+                    filename: file.name,
+                    storage_path: storagePath,
+                    image_url: publicUrl,
+                    notes: ""
+                  })
+                  .select()
+                  .single();
+                insertedRow = fallbackRes.data;
+                insertErr = fallbackRes.error;
+              }
+
+              if (!insertErr && insertedRow) {
+                const alreadyAdded = state.items.some(i => i.id === insertedRow.id);
+                if (!alreadyAdded) {
+                  state.items.push(insertedRow);
+                }
+              } else if (insertErr) {
+                showToast(`DB insert failed for ${file.name}`, true);
               }
             }
-          }
-        } else {
-          // Local Demo Mode (IndexedDB)
-          const dataUrl = await fileToDataUrl(file);
-          if (existingItem) {
-            const updated = {
-              ...existingItem,
-              filename: file.name,
-              image_url: dataUrl,
-              updated_at: new Date().toISOString()
-            };
-            await LocalDB.put(updated);
-            state.items = state.items.map(i => (i.id === existingItem.id ? updated : i));
           } else {
-            const newItem = {
-              id: crypto.randomUUID(),
-              filename: file.name,
-              storage_path: "",
-              image_url: dataUrl,
-              notes: "",
-              sort_order: nextSortOrder++,
-              updated_at: new Date().toISOString()
-            };
-            await LocalDB.put(newItem);
-            state.items.push(newItem);
+            // Local Demo Mode (IndexedDB)
+            const dataUrl = await fileToDataUrl(file);
+            if (existingItem) {
+              const updated = {
+                ...existingItem,
+                filename: file.name,
+                image_url: dataUrl,
+                updated_at: new Date().toISOString()
+              };
+              await LocalDB.put(updated);
+              state.items = state.items.map(i => (i.id === existingItem.id ? updated : i));
+            } else {
+              const newItem = {
+                id: crypto.randomUUID(),
+                filename: file.name,
+                storage_path: "",
+                image_url: dataUrl,
+                notes: "",
+                sort_order: nextSortOrder++,
+                updated_at: new Date().toISOString()
+              };
+              await LocalDB.put(newItem);
+              state.items.push(newItem);
+            }
           }
+
+          els.uploadModalBar.style.width = `${Math.round((uploadedCount / files.length) * 100)}%`;
         }
+
+        state.items = sortItems(state.items);
+
+        const targetFilename = wasEmpty
+          ? firstUploadedFilename
+          : previousFilename || firstUploadedFilename;
+        const targetIdx = state.items.findIndex(i => i.filename === targetFilename);
+        state.currentIndex = targetIdx >= 0 ? targetIdx : 0;
+
+        renderWorkspace();
+        showToast(
+          files.length === 1 ? "Uploaded 1 image" : `Uploaded ${files.length} images`
+        );
+      } finally {
+        state.isUploading = false;
+        els.uploadProgressBadge.classList.add("hidden");
+        els.uploadModal.classList.add("hidden");
+        els.uploadModalBar.style.width = "0%";
       }
-
-      state.items = sortItems(state.items);
-
-      // Keep active position if viewing existing batch, or start at 0 if batch was empty
-      const targetFilename = wasEmpty ? firstUploadedFilename : (previousFilename || firstUploadedFilename);
-      const targetIdx = state.items.findIndex(i => i.filename === targetFilename);
-      state.currentIndex = targetIdx >= 0 ? targetIdx : 0;
-
-      els.uploadProgressBadge.classList.add("hidden");
-      renderWorkspace();
     }
 
     // ========================================================================
-    // 8B. PERSISTENT THUMBNAIL REORDERING & SINGLE IMAGE DELETION
+    // 9. PERSISTENT THUMBNAIL REORDERING, SINGLE DELETE & CLEAR ALL
     // ========================================================================
     async function persistCurrentItemOrder() {
-      const nowIso = new Date().toISOString();
-      state.items.forEach((item, index) => {
-        item.sort_order = index;
-        item.updated_at = nowIso;
+      const updates = state.items.map((item, idx) => {
+        item.sort_order = idx;
+        return item;
       });
 
-      try {
-        if (state.mode === "supabase" && state.supabase) {
-          const results = await Promise.all(
-            state.items.map(item =>
+      if (state.mode === "supabase" && state.supabase) {
+        try {
+          await Promise.all(
+            updates.map(item =>
               state.supabase
                 .from("review_items")
-                .update({ sort_order: item.sort_order, updated_at: nowIso })
+                .update({
+                  sort_order: item.sort_order,
+                  updated_at: new Date().toISOString()
+                })
                 .eq("id", item.id)
             )
           );
-          const errResult = results.find(r => r.error);
-          if (errResult?.error) throw errResult.error;
-          showToast("New thumbnail order saved for all workstations");
-        } else {
-          await Promise.all(state.items.map(item => LocalDB.put(item)));
-          showToast("Thumbnail order saved");
+        } catch (err) {
+          console.error("Order sync error:", err);
+          showToast("Failed to save new thumbnail order", true);
         }
-      } catch (err) {
-        console.error("Failed persisting sort_order:", err);
-        showToast("Could not sync order — ensure sort_order column exists in Supabase", true);
+      } else {
+        for (const item of updates) {
+          await LocalDB.put(item);
+        }
       }
-    }
-
-    async function reorderThumbnails(fromIndex, toIndex) {
-      if (
-        fromIndex === null ||
-        toIndex === null ||
-        fromIndex === toIndex ||
-        fromIndex < 0 ||
-        toIndex < 0 ||
-        fromIndex >= state.items.length ||
-        toIndex >= state.items.length
-      ) {
-        return;
-      }
-
-      const activeId = state.items[state.currentIndex]?.id;
-      const updated = [...state.items];
-      const [movedItem] = updated.splice(fromIndex, 1);
-      updated.splice(toIndex, 0, movedItem);
-      state.items = updated;
-
-      if (activeId) {
-        const newActiveIdx = state.items.findIndex(i => i.id === activeId);
-        if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
-      }
-
-      renderWorkspace();
-      await persistCurrentItemOrder();
     }
 
     async function resetOrderAlphabetically() {
       if (state.items.length < 2) return;
       const activeId = state.items[state.currentIndex]?.id;
-      state.items = sortAlphabetically(state.items);
-      if (activeId) {
-        const newActiveIdx = state.items.findIndex(i => i.id === activeId);
-        if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
-      }
-      renderWorkspace();
+
+      state.items = [...state.items].sort((a, b) =>
+        (a.filename || "").localeCompare(b.filename || "", undefined, {
+          numeric: true,
+          sensitivity: "base"
+        })
+      );
+
       await persistCurrentItemOrder();
+
+      if (activeId) {
+        const nextIdx = state.items.findIndex(i => i.id === activeId);
+        state.currentIndex = nextIdx >= 0 ? nextIdx : 0;
+      }
+
+      renderWorkspace();
+      showToast("Order reset alphabetically (A–Z)");
     }
 
-    function openDeleteSingleModal(item) {
+    function promptDeleteItem(item) {
       if (!item) return;
       state.pendingDeleteItem = item;
       els.deleteSingleFilename.textContent = item.filename;
-      const hasNote = Boolean(item.notes && item.notes.trim().length > 0);
-      els.deleteSingleNoteWarning.textContent = hasNote
-        ? "This image has producer revision notes attached. Deleting it will permanently remove both the image and its notes for everyone."
-        : "This will permanently remove this image from the shared review batch for everyone.";
+      const hasNotes = Boolean(item.notes && item.notes.trim());
+      els.deleteSingleNoteWarning.textContent = hasNotes
+        ? "Warning: This image has producer revision notes attached. Deleting it will permanently remove both the image and its notes for everyone."
+        : "This will permanently remove this image from the shared review batch.";
       els.deleteSingleModal.classList.remove("hidden");
     }
 
     async function executeDeleteSingleItem() {
       const target = state.pendingDeleteItem;
       if (!target) return;
-
-      els.confirmDeleteSingleBtn.disabled = true;
-      els.confirmDeleteSingleBtn.textContent = "Deleting...";
+      els.deleteSingleModal.classList.add("hidden");
+      state.pendingDeleteItem = null;
 
       try {
         if (state.mode === "supabase" && state.supabase) {
           if (target.storage_path) {
-            await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove([target.storage_path]);
+            await state.supabase.storage
+              .from(APP_CONFIG.BUCKET_NAME)
+              .remove([target.storage_path]);
           }
           const { error } = await state.supabase
             .from("review_items")
@@ -1378,101 +1472,41 @@
           await LocalDB.delete(target.id);
         }
 
-        const currentActiveId = state.items[state.currentIndex]?.id;
         const deletedIdx = state.items.findIndex(i => i.id === target.id);
         state.items = state.items.filter(i => i.id !== target.id);
 
         if (state.items.length === 0) {
           state.currentIndex = 0;
-          sessionStorage.removeItem(STORAGE_KEYS.SESSION_LAST_FILE);
-        } else if (currentActiveId && currentActiveId !== target.id) {
-          const keptIdx = state.items.findIndex(i => i.id === currentActiveId);
-          state.currentIndex = keptIdx >= 0 ? keptIdx : 0;
-        } else {
-          state.currentIndex = Math.min(Math.max(0, deletedIdx), state.items.length - 1);
+          if (state.isFullscreen) exitFullscreenMode();
+        } else if (deletedIdx <= state.currentIndex) {
+          state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.items.length - 1));
         }
 
-        state.pendingDeleteItem = null;
-        els.deleteSingleModal.classList.add("hidden");
         renderWorkspace();
         showToast(`Deleted ${target.filename}`);
       } catch (err) {
-        console.error("Single delete failed:", err);
-        showToast("Could not delete image. Please check connection.", true);
-      } finally {
-        els.confirmDeleteSingleBtn.disabled = false;
-        els.confirmDeleteSingleBtn.textContent = "Delete Image";
+        console.error("Delete item error:", err);
+        showToast(`Could not delete image: ${err.message || "Error"}`, true);
       }
     }
 
-    // ========================================================================
-    // 9. NOTES AUTO-SAVING (Per-Image Persistence)
-    // ========================================================================
-    function handleNoteInput(newText, source) {
-      const current = state.items[state.currentIndex];
-      if (!current) return;
-
-      current.notes = newText;
-
-      // Mirror between Normal Sidebar & Fullscreen Floating Drawer
-      if (source === "sidebar") {
-        els.fsNotesTextarea.value = newText;
-      } else {
-        els.notesTextarea.value = newText;
-      }
-
-      updateNoteIndicatorsOnly();
-      setSaveStatus("Saving...", true);
-
-      if (state.saveTimer) clearTimeout(state.saveTimer);
-      const itemToSave = { ...current };
-      state.saveTimer = setTimeout(() => persistNoteNow(itemToSave), 350);
-    }
-
-    async function persistNoteNow(itemSnapshot) {
-      if (!itemSnapshot) return;
-      try {
-        if (state.mode === "supabase" && state.supabase) {
-          const { error } = await state.supabase
-            .from("review_items")
-            .update({
-              notes: itemSnapshot.notes,
-              updated_at: new Date().toISOString()
-            })
-            .eq("id", itemSnapshot.id);
-
-          if (error) throw error;
-          setSaveStatus("Saved to Cloud", false);
-        } else {
-          await LocalDB.put({
-            ...itemSnapshot,
-            updated_at: new Date().toISOString()
-          });
-          setSaveStatus("Saved Locally", false);
-        }
-      } catch (err) {
-        console.error("Failed saving note:", err);
-        setSaveStatus("Retry saving...", true);
-      }
-    }
-
-    // ========================================================================
-    // 10. CLEAR ALL (Daily Batch Reset with Storage Cleanup)
-    // ========================================================================
-    async function executeClearAll() {
-      els.confirmClearBtn.disabled = true;
-      els.confirmClearBtn.textContent = "Clearing...";
+    async function executeClearAllItems() {
+      els.clearConfirmModal.classList.add("hidden");
+      if (state.items.length === 0) return;
 
       try {
         if (state.mode === "supabase" && state.supabase) {
           const paths = state.items.map(i => i.storage_path).filter(Boolean);
           if (paths.length > 0) {
-            // Supabase remove supports batches up to 1000 paths
             await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove(paths);
           }
           const ids = state.items.map(i => i.id);
           if (ids.length > 0) {
-            await state.supabase.from("review_items").delete().in("id", ids);
+            const { error } = await state.supabase
+              .from("review_items")
+              .delete()
+              .in("id", ids);
+            if (error) throw error;
           }
         } else {
           await LocalDB.clear();
@@ -1481,305 +1515,113 @@
         state.items = [];
         state.currentIndex = 0;
         sessionStorage.removeItem(STORAGE_KEYS.SESSION_LAST_FILE);
-        els.clearConfirmModal.classList.add("hidden");
+        if (state.isFullscreen) exitFullscreenMode();
+
         renderWorkspace();
         showToast("Cleared all images and notes");
       } catch (err) {
-        console.error("Clear all failed:", err);
-        showToast("Could not clear batch completely. Please check connection.", true);
-      } finally {
-        els.confirmClearBtn.disabled = false;
-        els.confirmClearBtn.textContent = "Yes, Clear Everything";
+        console.error("Clear all error:", err);
+        showToast(`Failed to clear workspace: ${err.message || "Error"}`, true);
       }
     }
 
     // ========================================================================
-    // 11. UI RENDERING, NAVIGATION & PRELOADING
+    // 10. NOTES SAVING & PERSISTENCE
     // ========================================================================
-    function renderWorkspace() {
-      const count = state.items.length;
-      const hasItems = count > 0;
-
-      els.toggleViewBtn.disabled = !hasItems;
-      els.toggleSidebarBtn.disabled = !hasItems || state.viewMode === "grid";
-      els.clearAllBtn.disabled = !hasItems;
-
-      if (!hasItems) {
-        if (state.isFullscreen) exitFullscreenMode();
-        els.emptyState.classList.remove("hidden");
-        els.singleViewSection.classList.add("hidden");
-        els.gridViewSection.classList.add("hidden");
-        els.headerCounter.classList.add("hidden");
-        els.headerFilename.textContent = "No images loaded";
-        els.headerFilename.title = "";
-        return;
-      }
-
-      els.emptyState.classList.add("hidden");
-
-      // Clamp currentIndex safely
-      if (state.currentIndex < 0) state.currentIndex = 0;
-      if (state.currentIndex >= count) state.currentIndex = count - 1;
-
-      // View Toggle Button UI
-      if (state.viewMode === "grid") {
-        els.singleViewSection.classList.add("hidden");
-        els.gridViewSection.classList.remove("hidden");
-        els.iconGrid.classList.add("hidden");
-        els.iconSingle.classList.remove("hidden");
-        els.toggleViewLabel.textContent = "Single View";
-        renderHeaderReference();
-        renderGrid();
-      } else {
-        els.gridViewSection.classList.add("hidden");
-        els.singleViewSection.classList.remove("hidden");
-        els.iconSingle.classList.add("hidden");
-        els.iconGrid.classList.remove("hidden");
-        els.toggleViewLabel.textContent = "Thumbnails";
-        els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
-        renderCurrentSingleImage();
-      }
+    function setSaveIndicators(statusText) {
+      els.saveStatusLabel.textContent = statusText;
+      els.fsSaveIndicator.textContent = statusText;
     }
 
-    function renderHeaderReference() {
-      const count = state.items.length;
-      const current = state.items[state.currentIndex];
-      if (!current) return;
+    async function persistNoteNow(item) {
+      if (!item) return;
+      setSaveIndicators("Saving...");
 
-      const padLen = String(count).length < 2 ? 2 : String(count).length;
-      const counterStr = `${String(state.currentIndex + 1).padStart(padLen, "0")} / ${String(count).padStart(padLen, "0")}`;
-
-      els.headerCounter.textContent = counterStr;
-      els.headerCounter.classList.remove("hidden");
-
-      if (state.viewMode === "grid") {
-        els.headerFilename.textContent = `All Images (${count})`;
-        els.headerFilename.title = "";
-      } else {
-        els.headerFilename.textContent = current.filename;
-        els.headerFilename.title = current.filename;
-      }
-
-      // Fullscreen reference pill
-      els.fsCounter.textContent = counterStr;
-      els.fsFilename.textContent = current.filename;
-      els.fsDrawerTitle.textContent = `Notes — ${current.filename}`;
-      els.sidebarFilenameSub.textContent = current.filename;
-
-      sessionStorage.setItem(STORAGE_KEYS.SESSION_LAST_FILE, current.filename);
-    }
-
-    function renderCurrentSingleImage() {
-      const current = state.items[state.currentIndex];
-      if (!current) return;
-
-      renderHeaderReference();
-
-      // Load image cleanly
-      if (els.stageImage.dataset.activeId !== current.id) {
-        els.imageSpinner.classList.remove("hidden");
-        els.stageImage.dataset.activeId = current.id;
-        els.stageImage.src = current.image_url;
-      }
-
-      // Update Prev / Next button states
-      els.prevBtn.disabled = state.currentIndex <= 0;
-      els.nextBtn.disabled = state.currentIndex >= state.items.length - 1;
-
-      // Sync notes textareas
-      els.notesTextarea.value = current.notes || "";
-      els.fsNotesTextarea.value = current.notes || "";
-      setSaveStatus(state.mode === "supabase" ? "Saved to Cloud" : "Saved Locally", false);
-
-      updateNoteIndicatorsOnly();
-      preloadNeighbors();
-    }
-
-    function updateNoteIndicatorsOnly() {
-      const current = state.items[state.currentIndex];
-      const hasNote = Boolean(current && current.notes && current.notes.trim().length > 0);
-      els.fsNoteBadgeDot.classList.toggle("hidden", !hasNote);
-    }
-
-    function preloadNeighbors() {
-      const indices = [state.currentIndex - 1, state.currentIndex + 1];
-      indices.forEach(idx => {
-        if (idx >= 0 && idx < state.items.length) {
-          const preloadImg = new Image();
-          preloadImg.src = state.items[idx].image_url;
+      try {
+        if (state.mode === "supabase" && state.supabase) {
+          const { error } = await state.supabase
+            .from("review_items")
+            .update({
+              notes: item.notes || "",
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", item.id);
+          if (error) throw error;
+        } else {
+          item.updated_at = new Date().toISOString();
+          await LocalDB.put(item);
         }
-      });
+        setSaveIndicators("Saved");
+      } catch (err) {
+        console.error("Failed saving note:", err);
+        setSaveIndicators("Save error");
+      }
     }
 
-    function renderGrid() {
-      const count = state.items.length;
-      const padLen = String(count).length < 2 ? 2 : String(count).length;
-
-      els.thumbnailsGrid.innerHTML = "";
-      state.items.forEach((item, idx) => {
-        const isCurrent = idx === state.currentIndex;
-        const hasNotes = Boolean(item.notes && item.notes.trim().length > 0);
-        const indexStr = String(idx + 1).padStart(padLen, "0");
-        const escapedFilename = item.filename.replace(/"/g, "&quot;");
-
-        const card = document.createElement("div");
-        card.setAttribute("role", "button");
-        card.setAttribute("tabindex", "0");
-        card.setAttribute("draggable", "true");
-        card.dataset.index = String(idx);
-        card.className = `group text-left rounded-xl overflow-hidden bg-zinc-950 border transition cursor-grab active:cursor-grabbing flex flex-col focus:outline-none ${
-          isCurrent
-            ? "border-zinc-400 ring-1 ring-zinc-400/50"
-            : "border-zinc-900 hover:border-zinc-700"
-        }`;
-
-        card.innerHTML = `
-          <div class="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
-            <img
-              src="${item.image_url}"
-              alt="${escapedFilename}"
-              loading="lazy"
-              draggable="false"
-              class="w-full h-full object-contain group-hover:scale-[1.015] transition duration-200 pointer-events-none"
-            />
-            <span class="absolute top-2 left-2 flex items-center gap-1.5 text-[11px] font-mono bg-black/75 backdrop-blur-sm text-zinc-300 border border-white/10 px-2 py-0.5 rounded-md pointer-events-none">
-              <svg class="w-3 h-3 text-zinc-500" fill="currentColor" viewBox="0 0 16 16">
-                <circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/>
-                <circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/>
-                <circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/>
-              </svg>
-              ${indexStr}
-            </span>
-            <div class="absolute top-2 right-2 flex items-center gap-1.5">
-              ${
-                hasNotes
-                  ? `<span class="flex items-center gap-1 text-[11px] font-medium bg-sky-500/20 backdrop-blur-md text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-md pointer-events-none">
-                       <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                       Notes
-                     </span>`
-                  : ""
-              }
-              <button
-                type="button"
-                data-delete-btn="true"
-                title="Delete ${escapedFilename}"
-                class="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 w-7 h-7 rounded-lg bg-black/80 hover:bg-red-600 backdrop-blur-md text-zinc-300 hover:text-white border border-white/15 hover:border-red-500 flex items-center justify-center transition cursor-pointer"
-              >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="p-3 border-t border-zinc-900/90 flex-1 flex flex-col justify-between gap-1 pointer-events-none">
-            <p class="text-xs font-medium text-zinc-200 truncate" title="${escapedFilename}">
-              ${item.filename}
-            </p>
-            <p class="text-[11px] ${hasNotes ? "text-zinc-400" : "text-zinc-600"} truncate">
-              ${hasNotes ? item.notes.trim().replace(/\n+/g, " · ") : "No notes"}
-            </p>
-          </div>
-        `;
-
-        // Delete button click inside thumbnail
-        const delBtn = card.querySelector("[data-delete-btn]");
-        delBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openDeleteSingleModal(item);
-        });
-        delBtn.addEventListener("mousedown", (e) => e.stopPropagation());
-
-        // Open Single View on click or Enter key
-        card.addEventListener("click", () => {
-          state.currentIndex = idx;
-          state.viewMode = "single";
-          sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, "single");
-          renderWorkspace();
-        });
-        card.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            state.currentIndex = idx;
-            state.viewMode = "single";
-            sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, "single");
-            renderWorkspace();
-          }
-        });
-
-        // Drag & Drop Reordering Handlers
-        card.addEventListener("dragstart", (e) => {
-          state.draggedThumbIndex = idx;
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", String(idx));
-          requestAnimationFrame(() => card.classList.add("thumb-dragging"));
-        });
-
-        card.addEventListener("dragover", (e) => {
-          if (state.draggedThumbIndex === null || state.draggedThumbIndex === idx) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-          card.classList.add("thumb-drop-target");
-        });
-
-        card.addEventListener("dragleave", () => {
-          card.classList.remove("thumb-drop-target");
-        });
-
-        card.addEventListener("drop", (e) => {
-          if (state.draggedThumbIndex === null) return;
-          e.preventDefault();
-          e.stopPropagation();
-          card.classList.remove("thumb-drop-target");
-          const fromIdx = state.draggedThumbIndex;
-          state.draggedThumbIndex = null;
-          reorderThumbnails(fromIdx, idx);
-        });
-
-        card.addEventListener("dragend", () => {
-          state.draggedThumbIndex = null;
-          card.classList.remove("thumb-dragging");
-          els.thumbnailsGrid
-            .querySelectorAll(".thumb-drop-target")
-            .forEach(el => el.classList.remove("thumb-drop-target"));
-        });
-
-        els.thumbnailsGrid.appendChild(card);
-      });
+    async function flushPendingNoteSave() {
+      if (state.saveTimer) {
+        clearTimeout(state.saveTimer);
+        state.saveTimer = null;
+        const current = state.items[state.currentIndex];
+        if (current) {
+          await persistNoteNow(current);
+        }
+      }
     }
 
-    function navigateStep(delta) {
+    function handleNoteTyping(newText, source) {
+      const current = state.items[state.currentIndex];
+      if (!current) return;
+
+      current.notes = newText;
+      if (source === "sidebar") {
+        els.fsNotesTextarea.value = newText;
+      } else {
+        els.notesTextarea.value = newText;
+      }
+
+      els.fsNoteBadgeDot.classList.toggle("hidden", !(newText && newText.trim()));
+      setSaveIndicators("Unsaved...");
+
+      if (state.saveTimer) clearTimeout(state.saveTimer);
+      const targetItem = current;
+      state.saveTimer = setTimeout(() => {
+        state.saveTimer = null;
+        persistNoteNow(targetItem);
+      }, 450);
+    }
+
+    // ========================================================================
+    // 11. NAVIGATION, VIEW MODES & FULLSCREEN
+    // ========================================================================
+    async function goToIndex(newIndex) {
       if (state.items.length === 0) return;
-      const nextIdx = state.currentIndex + delta;
-      if (nextIdx >= 0 && nextIdx < state.items.length) {
-        // Flush any pending save before switching frames
-        if (state.saveTimer) {
-          clearTimeout(state.saveTimer);
-          state.saveTimer = null;
-          persistNoteNow(state.items[state.currentIndex]);
-        }
-        state.currentIndex = nextIdx;
-        renderCurrentSingleImage();
-        wakeStageControls();
-      }
+      await flushPendingNoteSave();
+      const bounded = Math.max(0, Math.min(newIndex, state.items.length - 1));
+      state.currentIndex = bounded;
+      renderWorkspace();
+      wakeStageControls();
     }
 
-    // ========================================================================
-    // 12. DISAPPEARING OVERLAY CONTROLS & FULLSCREEN MODE
-    // ========================================================================
-    function wakeStageControls() {
-      els.stageWrapper.classList.remove("controls-hidden");
-      if (state.idleTimer) clearTimeout(state.idleTimer);
+    function setViewMode(mode) {
+      if (state.items.length === 0) return;
+      state.viewMode = mode;
+      sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, mode);
+      renderWorkspace();
+    }
 
-      state.idleTimer = setTimeout(() => {
-        const hoveringDrawer = !els.fsNotesDrawer.classList.contains("hidden") &&
-          (els.fsNotesDrawer.matches(":hover") || document.activeElement === els.fsNotesTextarea);
-        if (!hoveringDrawer) {
-          els.stageWrapper.classList.add("controls-hidden");
-        }
-      }, 2200);
+    function toggleSidebar() {
+      state.sidebarOpen = !state.sidebarOpen;
+      sessionStorage.setItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN, String(state.sidebarOpen));
+      renderWorkspace(true);
     }
 
     async function toggleFullscreenMode() {
+      if (state.items.length === 0) return;
+      if (state.viewMode !== "single") {
+        setViewMode("single");
+      }
+
       if (!state.isFullscreen) {
         try {
           if (els.stageWrapper.requestFullscreen) {
@@ -1790,22 +1632,25 @@
             els.stageWrapper.classList.add("pseudo-fullscreen");
             syncFullscreenUI(true);
           }
-        } catch {
-          // Graceful fallback if embedded inside a restricted iframe
+        } catch (_err) {
+          // Fallback when iframe permissions block native Fullscreen API
           els.stageWrapper.classList.add("pseudo-fullscreen");
           syncFullscreenUI(true);
         }
       } else {
-        await exitFullscreenMode();
+        exitFullscreenMode();
       }
     }
 
     async function exitFullscreenMode() {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        try {
-          if (document.exitFullscreen) await document.exitFullscreen();
-          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-        } catch {}
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          await document.webkitExitFullscreen();
+        }
+      } catch (_err) {
+        // Ignore native exit errors
       }
       els.stageWrapper.classList.remove("pseudo-fullscreen");
       syncFullscreenUI(false);
@@ -1817,7 +1662,6 @@
       els.iconEnterFs.classList.toggle("hidden", active);
       els.iconExitFs.classList.toggle("hidden", !active);
       els.fullscreenBtnLabel.textContent = active ? "Exit Fullscreen" : "Fullscreen";
-
       els.fsFilenameOverlay.classList.toggle("hidden", !active);
       els.fsNotesToggleBtn.classList.toggle("hidden", !active);
       els.fsNotesToggleBtn.classList.toggle("flex", active);
@@ -1834,60 +1678,320 @@
       state.fsDrawerOpen = !state.fsDrawerOpen;
       els.fsNotesDrawer.classList.toggle("hidden", !state.fsDrawerOpen);
       if (state.fsDrawerOpen) {
-        els.fsNotesTextarea.focus();
+        els.stageWrapper.classList.remove("controls-hidden");
+        setTimeout(() => els.fsNotesTextarea.focus(), 40);
       }
+    }
+
+    function wakeStageControls() {
+      els.stageWrapper.classList.remove("controls-hidden");
+      if (state.idleTimer) clearTimeout(state.idleTimer);
+      state.idleTimer = setTimeout(() => {
+        const isTypingFs = document.activeElement === els.fsNotesTextarea;
+        if (!isTypingFs && !state.fsDrawerOpen) {
+          els.stageWrapper.classList.add("controls-hidden");
+        }
+      }, 2200);
+    }
+
+    // ========================================================================
+    // 12. RENDERING WORKSPACE & DRAGGABLE THUMBNAILS
+    // ========================================================================
+    function renderWorkspace(preserveInputFocus = false) {
+      const total = state.items.length;
+      const hasItems = total > 0;
+
+      els.toggleViewBtn.disabled = !hasItems;
+      els.toggleSidebarBtn.disabled = !hasItems || state.viewMode !== "single";
+      els.clearAllBtn.disabled = !hasItems;
+
+      if (!hasItems) {
+        els.headerCounter.classList.add("hidden");
+        els.headerFilename.textContent = "No images loaded";
+        els.headerFilename.title = "";
+        els.emptyState.classList.remove("hidden");
+        els.singleViewSection.classList.add("hidden");
+        els.gridViewSection.classList.add("hidden");
+        return;
+      }
+
+      els.emptyState.classList.add("hidden");
+      state.currentIndex = Math.max(0, Math.min(state.currentIndex, total - 1));
+      const activeItem = state.items[state.currentIndex];
+
+      sessionStorage.setItem(STORAGE_KEYS.SESSION_LAST_FILE, activeItem.filename);
+
+      const counterText = `${state.currentIndex + 1} / ${total}`;
+      els.headerCounter.textContent = counterText;
+      els.headerCounter.classList.remove("hidden");
+      els.headerFilename.textContent = activeItem.filename;
+      els.headerFilename.title = activeItem.filename;
+
+      // Update view toggle label & icon
+      const isGrid = state.viewMode === "grid";
+      els.iconGrid.classList.toggle("hidden", isGrid);
+      els.iconSingle.classList.toggle("hidden", !isGrid);
+      els.toggleViewLabel.textContent = isGrid ? "Single View" : "Thumbnails";
+
+      if (isGrid) {
+        els.singleViewSection.classList.add("hidden");
+        els.gridViewSection.classList.remove("hidden");
+        renderThumbnailsGrid();
+      } else {
+        els.gridViewSection.classList.add("hidden");
+        els.singleViewSection.classList.remove("hidden");
+
+        // Sidebar visibility
+        els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
+
+        // Stage image
+        if (els.stageImage.dataset.currentUrl !== activeItem.image_url) {
+          els.imageSpinner.classList.remove("hidden");
+          els.stageImage.dataset.currentUrl = activeItem.image_url;
+          els.stageImage.src = activeItem.image_url;
+        }
+
+        // Prev / Next buttons
+        els.prevBtn.disabled = state.currentIndex <= 0;
+        els.nextBtn.disabled = state.currentIndex >= total - 1;
+
+        // Fullscreen overlays
+        els.fsCounter.textContent = counterText;
+        els.fsFilename.textContent = activeItem.filename;
+        els.fsDrawerTitle.textContent = `Notes — ${activeItem.filename}`;
+        els.sidebarFilenameSub.textContent = activeItem.filename;
+
+        const hasNote = Boolean(activeItem.notes && activeItem.notes.trim());
+        els.fsNoteBadgeDot.classList.toggle("hidden", !hasNote);
+
+        if (!preserveInputFocus || document.activeElement !== els.notesTextarea) {
+          els.notesTextarea.value = activeItem.notes || "";
+        }
+        if (!preserveInputFocus || document.activeElement !== els.fsNotesTextarea) {
+          els.fsNotesTextarea.value = activeItem.notes || "";
+        }
+      }
+    }
+
+    function renderThumbnailsGrid() {
+      els.thumbnailsGrid.innerHTML = "";
+
+      state.items.forEach((item, idx) => {
+        const isCurrent = idx === state.currentIndex;
+        const hasNote = Boolean(item.notes && item.notes.trim());
+
+        const card = document.createElement("div");
+        card.draggable = true;
+        card.dataset.index = String(idx);
+        card.className = `group relative rounded-2xl overflow-hidden bg-zinc-950 border transition cursor-pointer flex flex-col ${
+          isCurrent
+            ? "border-white/60 ring-1 ring-white/30"
+            : "border-zinc-800/90 hover:border-zinc-600"
+        }`;
+
+        // 16:9 Thumbnail Frame
+        const imgWrap = document.createElement("div");
+        imgWrap.className = "relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden";
+
+        const img = document.createElement("img");
+        img.src = item.image_url;
+        img.alt = item.filename;
+        img.loading = "lazy";
+        img.draggable = false;
+        img.className = "w-full h-full object-contain select-none";
+        imgWrap.appendChild(img);
+
+        // Index badge (top-left)
+        const badge = document.createElement("span");
+        badge.className = "absolute top-2.5 left-2.5 text-[11px] font-mono bg-black/75 backdrop-blur-md text-zinc-200 border border-white/10 px-2 py-0.5 rounded-md";
+        badge.textContent = String(idx + 1).padStart(2, "0");
+        imgWrap.appendChild(badge);
+
+        // Per-thumbnail Delete Button (top-right)
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.title = `Delete ${item.filename}`;
+        delBtn.className = "absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/75 hover:bg-red-600 text-zinc-300 hover:text-white border border-white/15 opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer";
+        delBtn.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+          </svg>
+        `;
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          promptDeleteItem(item);
+        });
+        imgWrap.appendChild(delBtn);
+
+        // Footer with Filename + Note Indicator
+        const footer = document.createElement("div");
+        footer.className = "p-3 bg-zinc-950 border-t border-zinc-900 flex flex-col gap-1";
+
+        const titleRow = document.createElement("div");
+        titleRow.className = "flex items-center justify-between gap-2";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "text-xs font-medium text-zinc-100 truncate";
+        nameEl.textContent = item.filename;
+        nameEl.title = item.filename;
+        titleRow.appendChild(nameEl);
+
+        if (hasNote) {
+          const notePill = document.createElement("span");
+          notePill.className = "shrink-0 inline-flex items-center gap-1 text-[10px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 px-1.5 py-0.5 rounded";
+          notePill.textContent = "Note";
+          titleRow.appendChild(notePill);
+        }
+
+        footer.appendChild(titleRow);
+
+        if (hasNote) {
+          const previewEl = document.createElement("p");
+          previewEl.className = "text-[11px] text-zinc-400 truncate";
+          previewEl.textContent = item.notes.trim();
+          footer.appendChild(previewEl);
+        }
+
+        card.appendChild(imgWrap);
+        card.appendChild(footer);
+
+        // Click card -> open in Single View
+        card.addEventListener("click", () => {
+          state.currentIndex = idx;
+          setViewMode("single");
+        });
+
+        // Drag-and-drop thumbnail reordering
+        card.addEventListener("dragstart", (e) => {
+          state.draggedThumbIndex = idx;
+          card.classList.add("thumb-dragging");
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(idx));
+        });
+
+        card.addEventListener("dragend", () => {
+          state.draggedThumbIndex = null;
+          card.classList.remove("thumb-dragging");
+          els.thumbnailsGrid
+            .querySelectorAll(".thumb-drop-target")
+            .forEach(el => el.classList.remove("thumb-drop-target"));
+        });
+
+        card.addEventListener("dragover", (e) => {
+          if (state.draggedThumbIndex === null || state.draggedThumbIndex === idx) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          card.classList.add("thumb-drop-target");
+        });
+
+        card.addEventListener("dragleave", () => {
+          card.classList.remove("thumb-drop-target");
+        });
+
+        card.addEventListener("drop", async (e) => {
+          if (state.draggedThumbIndex === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          card.classList.remove("thumb-drop-target");
+
+          const fromIdx = state.draggedThumbIndex;
+          const toIdx = idx;
+          state.draggedThumbIndex = null;
+          if (fromIdx === toIdx) return;
+
+          const activeId = state.items[state.currentIndex]?.id;
+          const reordered = [...state.items];
+          const [moved] = reordered.splice(fromIdx, 1);
+          reordered.splice(toIdx, 0, moved);
+          state.items = reordered;
+
+          if (activeId) {
+            const newActiveIdx = state.items.findIndex(i => i.id === activeId);
+            if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
+          }
+
+          renderThumbnailsGrid();
+          await persistCurrentItemOrder();
+          showToast("Saved new thumbnail order");
+        });
+
+        els.thumbnailsGrid.appendChild(card);
+      });
     }
 
     // ========================================================================
     // 13. EVENT LISTENERS
     // ========================================================================
     function bindEvents() {
-      // Stage image loading spinner & idle mouse movement wake listeners
-      els.stageImage.addEventListener("load", () => els.imageSpinner.classList.add("hidden"));
-      els.stageImage.addEventListener("error", () => els.imageSpinner.classList.add("hidden"));
+      // Stage image load spinner clear
+      els.stageImage.addEventListener("load", () => {
+        els.imageSpinner.classList.add("hidden");
+      });
+      els.stageImage.addEventListener("error", () => {
+        els.imageSpinner.classList.add("hidden");
+      });
+
+      // Auto-hide stage controls on mouse movement / touch
       els.stageWrapper.addEventListener("mousemove", wakeStageControls);
+      els.stageWrapper.addEventListener("mousedown", wakeStageControls);
       els.stageWrapper.addEventListener("touchstart", wakeStageControls, { passive: true });
-      els.stageWrapper.addEventListener("click", wakeStageControls);
 
-      // Sync UI whenever native browser fullscreen is entered or exited (e.g. via Esc)
-      document.addEventListener("fullscreenchange", () => {
-        syncFullscreenUI(Boolean(document.fullscreenElement));
-      });
-      document.addEventListener("webkitfullscreenchange", () => {
-        syncFullscreenUI(Boolean(document.webkitFullscreenElement));
-      });
+      // Touch swipe left/right on stage for mobile/tablet review
+      let touchStartX = null;
+      let touchStartY = null;
+      els.stageWrapper.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
 
-      // Navigation, Delete & Fullscreen Buttons
-      els.prevBtn.addEventListener("click", () => navigateStep(-1));
-      els.nextBtn.addEventListener("click", () => navigateStep(1));
-      els.deleteCurrentBtn.addEventListener("click", () => {
-        const current = state.items[state.currentIndex];
-        if (current) openDeleteSingleModal(current);
-      });
-      els.fullscreenBtn.addEventListener("click", toggleFullscreenMode);
-      els.fsNotesToggleBtn.addEventListener("click", toggleFsNotesDrawer);
-      els.closeFsDrawerBtn.addEventListener("click", () => {
-        state.fsDrawerOpen = false;
-        els.fsNotesDrawer.classList.add("hidden");
-      });
+      els.stageWrapper.addEventListener("touchend", (e) => {
+        if (touchStartX === null || touchStartY === null) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        touchStartX = null;
+        touchStartY = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (dx < 0 && state.currentIndex < state.items.length - 1) {
+            goToIndex(state.currentIndex + 1);
+          } else if (dx > 0 && state.currentIndex > 0) {
+            goToIndex(state.currentIndex - 1);
+          }
+        }
+      }, { passive: true });
 
-      // Single Image Delete Modal & Reset A-Z Order
-      els.cancelDeleteSingleBtn.addEventListener("click", () => {
-        state.pendingDeleteItem = null;
-        els.deleteSingleModal.classList.add("hidden");
-      });
-      els.confirmDeleteSingleBtn.addEventListener("click", executeDeleteSingleItem);
-      els.sortAzBtn.addEventListener("click", resetOrderAlphabetically);
+      // Native fullscreen state change sync
+      const handleFsChange = () => {
+        const isNativeFs = Boolean(
+          document.fullscreenElement || document.webkitFullscreenElement
+        );
+        const isPseudoFs = els.stageWrapper.classList.contains("pseudo-fullscreen");
+        syncFullscreenUI(isNativeFs || isPseudoFs);
+      };
+      document.addEventListener("fullscreenchange", handleFsChange);
+      document.addEventListener("webkitfullscreenchange", handleFsChange);
 
-      // Keyboard Shortcuts (?) Modal
-      els.shortcutsHelpBtn.addEventListener("click", () => {
-        els.shortcutsModal.classList.toggle("hidden");
-      });
-      els.closeShortcutsBtn.addEventListener("click", () => {
-        els.shortcutsModal.classList.add("hidden");
-      });
-      els.shortcutsModal.addEventListener("click", (e) => {
-        if (e.target === els.shortcutsModal) els.shortcutsModal.classList.add("hidden");
+      // PIN Gate Form
+      els.pinForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const entered = els.pinInput.value.trim();
+        const expected = (state.expectedPin || "").trim();
+
+        if (entered === expected) {
+          const token = hashPinToken(expected);
+          if (els.rememberDeviceCheckbox.checked) {
+            localStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, token);
+          } else {
+            sessionStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, token);
+          }
+          els.pinError.classList.add("hidden");
+          els.pinGateModal.classList.add("hidden");
+          await loadWorkspaceData();
+        } else {
+          els.pinError.classList.remove("hidden");
+          els.pinInput.select();
+        }
       });
 
       // File Input & Empty DropBox Click
@@ -1900,61 +2004,98 @@
         }
       });
 
-      // Full-Window Drag & Drop Anytime
+      // Full-Window Drag & Drop Anytime (ignores internal thumbnail drags)
       let dragDepth = 0;
       window.addEventListener("dragenter", (e) => {
-        if (!e.dataTransfer?.types?.includes("Files")) return;
+        if (
+          state.isUploading ||
+          state.draggedThumbIndex !== null ||
+          !e.dataTransfer?.types?.includes("Files")
+        ) {
+          return;
+        }
         e.preventDefault();
         dragDepth++;
         els.dropOverlay.classList.add("drop-active");
       });
+
       window.addEventListener("dragover", (e) => {
-        if (!e.dataTransfer?.types?.includes("Files")) return;
+        if (
+          state.isUploading ||
+          state.draggedThumbIndex !== null ||
+          !e.dataTransfer?.types?.includes("Files")
+        ) {
+          return;
+        }
         e.preventDefault();
       });
-      window.addEventListener("dragleave", (e) => {
+
+      window.addEventListener("dragleave", () => {
         dragDepth = Math.max(0, dragDepth - 1);
         if (dragDepth === 0) {
           els.dropOverlay.classList.remove("drop-active");
         }
       });
+
       window.addEventListener("drop", (e) => {
+        if (state.draggedThumbIndex !== null) return;
         e.preventDefault();
         dragDepth = 0;
         els.dropOverlay.classList.remove("drop-active");
-        if (!els.pinGateModal.classList.contains("hidden")) return;
+        if (state.isUploading || !els.pinGateModal.classList.contains("hidden")) return;
         if (e.dataTransfer?.files?.length) {
           handleFilesUpload(e.dataTransfer.files);
         }
       });
 
-      // View Toggle (Single vs Grid)
+      // Header & Stage Navigation Buttons
+      els.prevBtn.addEventListener("click", () => goToIndex(state.currentIndex - 1));
+      els.nextBtn.addEventListener("click", () => goToIndex(state.currentIndex + 1));
+
       els.toggleViewBtn.addEventListener("click", () => {
-        if (state.items.length === 0) return;
-        if (state.isFullscreen) exitFullscreenMode();
-        state.viewMode = state.viewMode === "single" ? "grid" : "single";
-        sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, state.viewMode);
-        renderWorkspace();
+        setViewMode(state.viewMode === "single" ? "grid" : "single");
+      });
+      els.toggleSidebarBtn.addEventListener("click", toggleSidebar);
+      els.fullscreenBtn.addEventListener("click", toggleFullscreenMode);
+      els.fsNotesToggleBtn.addEventListener("click", toggleFsNotesDrawer);
+      els.closeFsDrawerBtn.addEventListener("click", () => {
+        state.fsDrawerOpen = false;
+        els.fsNotesDrawer.classList.add("hidden");
       });
 
-      // Sidebar Notes Toggle in Normal View
-      els.toggleSidebarBtn.addEventListener("click", () => {
-        state.sidebarOpen = !state.sidebarOpen;
-        sessionStorage.setItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN, String(state.sidebarOpen));
-        els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
+      // Reset Order A-Z Button
+      els.sortAzBtn.addEventListener("click", resetOrderAlphabetically);
+
+      // Notes Typing Listeners
+      els.notesTextarea.addEventListener("input", (e) => {
+        handleNoteTyping(e.target.value, "sidebar");
+      });
+      els.fsNotesTextarea.addEventListener("input", (e) => {
+        handleNoteTyping(e.target.value, "fullscreen");
       });
 
-      // Notes Textarea Live Sync
-      els.notesTextarea.addEventListener("input", (e) => handleNoteInput(e.target.value, "sidebar"));
-      els.fsNotesTextarea.addEventListener("input", (e) => handleNoteInput(e.target.value, "drawer"));
-
-      // Flush pending note on accidental refresh / tab close
-      window.addEventListener("beforeunload", () => {
+      // Flush pending note on accidental refresh & warn if mid-upload
+      window.addEventListener("beforeunload", (e) => {
         if (state.saveTimer && state.items[state.currentIndex]) {
           clearTimeout(state.saveTimer);
           persistNoteNow(state.items[state.currentIndex]);
         }
+        if (state.isUploading) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
       });
+
+      // Delete Single Image Modal
+      els.deleteCurrentBtn.addEventListener("click", () => {
+        const current = state.items[state.currentIndex];
+        if (current) promptDeleteItem(current);
+      });
+      els.cancelDeleteSingleBtn.addEventListener("click", () => {
+        state.pendingDeleteItem = null;
+        els.deleteSingleModal.classList.add("hidden");
+      });
+      els.confirmDeleteSingleBtn.addEventListener("click", executeDeleteSingleItem);
 
       // Clear All Confirmation Modal
       els.clearAllBtn.addEventListener("click", () => {
@@ -1965,15 +2106,30 @@
       els.cancelClearBtn.addEventListener("click", () => {
         els.clearConfirmModal.classList.add("hidden");
       });
-      els.confirmClearBtn.addEventListener("click", executeClearAll);
+      els.confirmClearBtn.addEventListener("click", executeClearAllItems);
 
-      // Setup / Cloud Sync Modal
+      // Shortcuts (?) Modal
+      els.shortcutsHelpBtn.addEventListener("click", () => {
+        els.shortcutsModal.classList.toggle("hidden");
+      });
+      els.closeShortcutsBtn.addEventListener("click", () => {
+        els.shortcutsModal.classList.add("hidden");
+      });
+      els.shortcutsModal.addEventListener("click", (e) => {
+        if (e.target === els.shortcutsModal) els.shortcutsModal.classList.add("hidden");
+      });
+
+      // Workspace Sync Status / Setup Modal
       els.cloudStatusBtn.addEventListener("click", () => {
         els.setupModal.classList.remove("hidden");
       });
       els.closeSetupBtn.addEventListener("click", () => {
         els.setupModal.classList.add("hidden");
       });
+      els.doneStatusBtn.addEventListener("click", () => {
+        els.setupModal.classList.add("hidden");
+      });
+
       els.setupForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const url = els.cfgUrlInput.value.trim();
@@ -1984,28 +2140,27 @@
         }
         els.setupModal.classList.add("hidden");
         await initBackendConnection();
-        await loadAllItems(false);
-        subscribeRealtime();
       });
+
       els.useLocalDemoBtn.addEventListener("click", async () => {
         localStorage.removeItem(STORAGE_KEYS.SAVED_SB_URL);
         localStorage.removeItem(STORAGE_KEYS.SAVED_SB_KEY);
-        els.cfgUrlInput.value = "";
-        els.cfgKeyInput.value = "";
         els.setupModal.classList.add("hidden");
         await initBackendConnection();
-        await loadAllItems(false);
       });
-      els.lockDeviceNowBtn.addEventListener("click", () => {
+
+      const forgetMachinePasscode = () => {
         localStorage.removeItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
         sessionStorage.removeItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
         els.setupModal.classList.add("hidden");
         verifyDevicePasscodeGate();
-      });
+      };
+      els.lockDeviceNowBtn.addEventListener("click", forgetMachinePasscode);
+      els.lockDeviceProdBtn.addEventListener("click", forgetMachinePasscode);
 
-      // Keyboard Shortcuts (Disabled safely while typing in textareas/inputs)
+      // Keyboard Shortcuts (Disabled safely while typing in inputs/textareas)
       window.addEventListener("keydown", (e) => {
-        if (!els.pinGateModal.classList.contains("hidden")) return;
+        if (state.isUploading || !els.pinGateModal.classList.contains("hidden")) return;
 
         const tag = document.activeElement?.tagName;
         const isTyping = tag === "TEXTAREA" || tag === "INPUT";
@@ -2028,10 +2183,6 @@
             els.setupModal.classList.add("hidden");
             return;
           }
-          if (isTyping) {
-            document.activeElement.blur();
-            return;
-          }
           if (state.fsDrawerOpen) {
             state.fsDrawerOpen = false;
             els.fsNotesDrawer.classList.add("hidden");
@@ -2041,59 +2192,52 @@
             exitFullscreenMode();
             return;
           }
+          if (isTyping) {
+            document.activeElement.blur();
+          }
+          return;
         }
 
         if (isTyping) return;
 
-        // Allow toggling '?' shortcuts modal anytime (even when workspace is empty)
-        if (e.key === "?") {
+        if (e.key === "ArrowLeft") {
           e.preventDefault();
-          els.shortcutsModal.classList.toggle("hidden");
-          return;
-        }
-
-        // Prevent background shortcuts while a confirmation modal is open
-        const anyModalOpen =
-          !els.deleteSingleModal.classList.contains("hidden") ||
-          !els.clearConfirmModal.classList.contains("hidden") ||
-          !els.setupModal.classList.contains("hidden") ||
-          !els.shortcutsModal.classList.contains("hidden");
-        if (anyModalOpen || state.items.length === 0) return;
-
-        if (e.key === "ArrowLeft" && state.viewMode === "single") {
+          if (state.currentIndex > 0) goToIndex(state.currentIndex - 1);
+        } else if (e.key === "ArrowRight") {
           e.preventDefault();
-          navigateStep(-1);
-        } else if (e.key === "ArrowRight" && state.viewMode === "single") {
-          e.preventDefault();
-          navigateStep(1);
-        } else if ((e.key === "f" || e.key === "F") && state.viewMode === "single") {
+          if (state.currentIndex < state.items.length - 1) goToIndex(state.currentIndex + 1);
+        } else if (e.key === "f" || e.key === "F") {
           e.preventDefault();
           toggleFullscreenMode();
-        } else if ((e.key === "n" || e.key === "N") && state.isFullscreen) {
+        } else if (e.key === "n" || e.key === "N") {
+          if (state.isFullscreen) {
+            e.preventDefault();
+            toggleFsNotesDrawer();
+          }
+        } else if (e.key === "g" || e.key === "G") {
+          if (state.items.length > 0 && !state.isFullscreen) {
+            e.preventDefault();
+            setViewMode(state.viewMode === "single" ? "grid" : "single");
+          }
+        } else if (e.key === "Delete" || e.key === "Backspace") {
+          if (state.items.length > 0 && state.viewMode === "single") {
+            e.preventDefault();
+            promptDeleteItem(state.items[state.currentIndex]);
+          }
+        } else if (e.key === "?") {
           e.preventDefault();
-          toggleFsNotesDrawer();
-        } else if ((e.key === "g" || e.key === "G") && !state.isFullscreen) {
-          e.preventDefault();
-          els.toggleViewBtn.click();
-        } else if ((e.key === "Delete" || e.key === "Backspace") && state.viewMode === "single") {
-          e.preventDefault();
-          const current = state.items[state.currentIndex];
-          if (current) openDeleteSingleModal(current);
+          els.shortcutsModal.classList.toggle("hidden");
         }
       });
     }
 
     // ========================================================================
-    // 14. BOOTSTRAP
+    // 14. BOOTSTRAP APPLICATION
     // ========================================================================
-    (async function startApp() {
+    window.addEventListener("DOMContentLoaded", () => {
       bindEvents();
-      await initBackendConnection();
-      await verifyDevicePasscodeGate();
-      await loadAllItems(true);
-      subscribeRealtime();
-      wakeStageControls();
-    })();
+      initBackendConnection();
+    });
   </script>
 </body>
 </html>
