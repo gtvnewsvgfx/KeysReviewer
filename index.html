@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KeysReviewer — Image Review Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      background-color: #000000;
+      color: #e4e4e7;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #050505;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Auto-hiding overlay controls */
+    .stage-overlay-control {
+      transition: opacity 0.3s ease, transform 0.25s ease, background-color 0.2s ease;
+    }
+    .controls-hidden .stage-overlay-control {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    .controls-hidden.is-fullscreen {
+      cursor: none;
+    }
+
+    /* Fullscreen fallback & native fullscreen styling */
+    #stageWrapper:fullscreen,
+    #stageWrapper:-webkit-full-screen,
+    #stageWrapper.pseudo-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 60 !important;
+      background-color: #000000 !important;
+    }
+
+    /* Drag & drop pulse border */
+    .drop-active {
+      pointer-events: all !important;
+      opacity: 1 !important;
+    }
+
+    /* Thumbnail drag-to-reorder visual states */
+    .thumb-dragging {
+      opacity: 0.35;
+      transform: scale(0.97);
+    }
+    .thumb-drop-target {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-black text-zinc-200 select-none flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- ===================================================================== -->
+  <!-- NON-BLOCKING TOAST NOTIFICATIONS                                      -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- PIN / PASSCODE LOCK OVERLAY (Remembers Device via localStorage)       -->
+  <!-- ===================================================================== -->
+  <div id="pinGateModal" class="hidden fixed inset-0 z-[100] bg-black flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-zinc-950 border border-zinc-800/90 rounded-2xl p-7 shadow-2xl">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold text-white tracking-tight">KeysReviewer</h1>
+          <p class="text-xs text-zinc-400">Enter team passcode to continue</p>
+        </div>
+      </div>
+
+      <form id="pinForm" class="space-y-4">
+        <div>
+          <input
+            id="pinInput"
+            type="password"
+            inputmode="text"
+            autocomplete="current-password"
+            placeholder="Passcode"
+            class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-4 py-3 text-center text-lg tracking-[0.25em] text-white placeholder:tracking-normal placeholder:text-sm placeholder:text-zinc-600 focus:outline-none transition"
+            required
+          />
+          <p id="pinError" class="hidden text-xs text-red-400 mt-2 text-center">Incorrect passcode. Please try again.</p>
+        </div>
+
+        <label class="flex items-center gap-2.5 cursor-pointer text-xs text-zinc-400 hover:text-zinc-300 py-1">
+          <input id="rememberDeviceCheckbox" type="checkbox" checked class="rounded border-zinc-700 bg-zinc-900 text-white focus:ring-0 accent-white w-4 h-4" />
+          <span>Remember this machine (don't ask again)</span>
+        </label>
+
+        <button
+          type="submit"
+          class="w-full bg-white hover:bg-zinc-200 text-black font-medium text-sm py-2.5 rounded-xl transition cursor-pointer"
+        >
+          Unlock Workspace
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- GLOBAL FULL-WINDOW DRAG & DROP OVERLAY                                -->
+  <!-- ===================================================================== -->
+  <div id="dropOverlay" class="fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-150 flex items-center justify-center p-6">
+    <div class="w-full max-w-xl aspect-video border-2 border-dashed border-zinc-400 rounded-2xl bg-zinc-950/70 flex flex-col items-center justify-center text-center p-8">
+      <svg class="w-12 h-12 text-white mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+      </svg>
+      <p class="text-lg font-medium text-white">Drop images to add to review batch</p>
+      <p class="text-xs text-zinc-400 mt-1">Images will be uploaded and sorted alphabetically by filename</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER BAR                                                        -->
+  <!-- ===================================================================== -->
+  <header class="h-12 shrink-0 bg-black border-b border-zinc-900 px-3 sm:px-4 flex items-center justify-between gap-3 z-20">
+    <!-- Left: Counter + Current Filename Reference -->
+    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+      <span id="headerCounter" class="hidden text-xs font-mono bg-zinc-900 text-zinc-300 border border-zinc-800 px-2 py-0.5 rounded-md shrink-0">
+        0 / 0
+      </span>
+      <span id="headerFilename" class="text-sm font-medium text-zinc-100 truncate select-text" title="">
+        No images loaded
+      </span>
+      <span id="uploadProgressBadge" class="hidden text-xs bg-blue-500/15 text-blue-300 border border-blue-500/30 px-2.5 py-0.5 rounded-full shrink-0 animate-pulse">
+        Uploading...
+      </span>
+    </div>
+
+    <!-- Right: Actions -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Cloud Connection Status / Setup Button -->
+      <button
+        id="cloudStatusBtn"
+        type="button"
+        title="Backend Sync Status & Setup"
+        class="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-zinc-800/90 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+      >
+        <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="cloudStatusText" class="hidden md:inline">Local Demo</span>
+      </button>
+
+      <!-- Hidden File Input + Add Images Button -->
+      <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+      <button
+        id="addImagesBtn"
+        type="button"
+        title="Add / Upload Images"
+        class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+        </svg>
+        <span class="hidden sm:inline">Add Images</span>
+      </button>
+
+      <!-- Toggle Single View / Thumbnails Grid -->
+      <button
+        id="toggleViewBtn"
+        type="button"
+        title="Toggle Thumbnails / Single View (G)"
+        class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+        disabled
+      >
+        <svg id="iconGrid" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
+        </svg>
+        <svg id="iconSingle" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/>
+        </svg>
+        <span id="toggleViewLabel" class="hidden sm:inline">Thumbnails</span>
+      </button>
+
+      <!-- Toggle Notes Sidebar in Normal View -->
+      <button
+        id="toggleSidebarBtn"
+        type="button"
+        title="Show / Hide Notes Panel"
+        class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+        disabled
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/>
+        </svg>
+        <span class="hidden lg:inline">Notes</span>
+      </button>
+
+      <!-- Clear All Button -->
+      <button
+        id="clearAllBtn"
+        type="button"
+        title="Clear all images and notes for a new batch"
+        class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/70 text-zinc-400 hover:text-red-300 border border-zinc-800 hover:border-red-900/70 transition cursor-pointer disabled:opacity-35 disabled:pointer-events-none"
+        disabled
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+        </svg>
+        <span class="hidden sm:inline">Clear All</span>
+      </button>
+
+      <!-- Keyboard Shortcuts (?) Button -->
+      <button
+        id="shortcutsHelpBtn"
+        type="button"
+        title="Keyboard Shortcuts (?)"
+        aria-label="Keyboard Shortcuts"
+        class="w-7 h-7 flex items-center justify-center text-xs font-semibold rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 transition cursor-pointer"
+      >
+        ?
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 flex overflow-hidden bg-black relative">
+
+    <!-- 1. EMPTY STATE DROPZONE -->
+    <section id="emptyState" class="flex-1 flex items-center justify-center p-6 bg-black">
+      <div
+        id="emptyDropBox"
+        class="w-full max-w-2xl aspect-video rounded-2xl border border-dashed border-zinc-800 hover:border-zinc-600 bg-zinc-950/30 flex flex-col items-center justify-center text-center p-8 transition cursor-pointer group"
+      >
+        <div class="w-14 h-14 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-center text-zinc-400 group-hover:text-white group-hover:scale-105 transition mb-4">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+          </svg>
+        </div>
+        <h2 class="text-base sm:text-lg font-medium text-zinc-100">Drag & drop 16:9 images here</h2>
+        <p class="text-xs sm:text-sm text-zinc-500 mt-1 max-w-md">
+          Drop a single image or an entire batch. Files sort alphabetically and sync notes across your team.
+        </p>
+        <span class="mt-5 inline-flex items-center gap-2 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 px-4 py-2 rounded-xl transition">
+          Browse Files
+        </span>
+      </div>
+    </section>
+
+    <!-- 2. SINGLE IMAGE VIEW + NOTES PANEL -->
+    <section id="singleViewSection" class="hidden flex-1 flex flex-col lg:flex-row overflow-hidden bg-black">
+
+      <!-- Pure Black 16:9 Stage Wrapper (Also Target for Fullscreen Mode) -->
+      <div id="stageWrapper" class="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
+
+        <!-- Main Image -->
+        <img
+          id="stageImage"
+          src=""
+          alt="Review frame"
+          draggable="false"
+          class="max-w-full max-h-full w-auto h-auto object-contain select-none"
+        />
+
+        <!-- Subtle Loading Spinner -->
+        <div id="imageSpinner" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div class="w-8 h-8 border-2 border-zinc-700 border-t-zinc-200 rounded-full animate-spin"></div>
+        </div>
+
+        <!-- FULLSCREEN TOP-LEFT FILENAME PILL (Auto-hides with mouse idle, only visible in Fullscreen) -->
+        <div
+          id="fsFilenameOverlay"
+          class="hidden stage-overlay-control absolute top-4 left-4 z-20 flex items-center gap-2.5 bg-black/70 backdrop-blur-md border border-white/10 px-3.5 py-1.5 rounded-xl pointer-events-none"
+        >
+          <span id="fsCounter" class="text-xs font-mono text-zinc-400">01 / 01</span>
+          <span id="fsFilename" class="text-xs sm:text-sm font-medium text-zinc-100 truncate max-w-[55vw]">filename.png</span>
+        </div>
+
+        <!-- TOP-RIGHT STAGE OVERLAY CONTROLS (Disappearing on mouse idle) -->
+        <div class="stage-overlay-control absolute top-4 right-4 z-20 flex items-center gap-2">
+          <!-- Floating Notes Drawer Toggle (Visible only in Fullscreen) -->
+          <button
+            id="fsNotesToggleBtn"
+            type="button"
+            title="Toggle Floating Notes Drawer (N)"
+            class="hidden relative items-center gap-2 bg-black/75 hover:bg-zinc-900/95 backdrop-blur-md text-zinc-100 border border-white/15 px-3.5 py-2 rounded-xl text-xs font-medium shadow-lg transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/>
+            </svg>
+            <span>Notes</span>
+            <span id="fsNoteBadgeDot" class="hidden w-2 h-2 rounded-full bg-sky-400"></span>
+          </button>
+
+          <!-- Delete Current Image Button -->
+          <button
+            id="deleteCurrentBtn"
+            type="button"
+            title="Delete This Image (Del)"
+            class="flex items-center gap-1.5 bg-black/75 hover:bg-red-950/90 backdrop-blur-md text-zinc-300 hover:text-red-200 border border-white/15 hover:border-red-500/40 px-3 py-2 rounded-xl text-xs font-medium shadow-lg transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+            </svg>
+            <span class="hidden sm:inline">Delete</span>
+          </button>
+
+          <!-- Fullscreen Toggle Button -->
+          <button
+            id="fullscreenBtn"
+            type="button"
+            title="Toggle Fullscreen (F)"
+            class="flex items-center gap-2 bg-black/75 hover:bg-zinc-900/95 backdrop-blur-md text-zinc-100 border border-white/15 px-3 py-2 rounded-xl text-xs font-medium shadow-lg transition cursor-pointer"
+          >
+            <svg id="iconEnterFs" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+            </svg>
+            <svg id="iconExitFs" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/>
+            </svg>
+            <span id="fullscreenBtnLabel" class="hidden sm:inline">Fullscreen</span>
+          </button>
+        </div>
+
+        <!-- PREVIOUS OVERLAY BUTTON (Disappearing on mouse idle) -->
+        <button
+          id="prevBtn"
+          type="button"
+          title="Previous Image (Left Arrow)"
+          class="stage-overlay-control absolute left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/70 hover:bg-zinc-900/95 backdrop-blur-md border border-white/15 text-zinc-100 flex items-center justify-center shadow-xl transition cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+        >
+          <svg class="w-5 h-5 pr-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/>
+          </svg>
+        </button>
+
+        <!-- NEXT OVERLAY BUTTON (Disappearing on mouse idle) -->
+        <button
+          id="nextBtn"
+          type="button"
+          title="Next Image (Right Arrow)"
+          class="stage-overlay-control absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/70 hover:bg-zinc-900/95 backdrop-blur-md border border-white/15 text-zinc-100 flex items-center justify-center shadow-xl transition cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+        >
+          <svg class="w-5 h-5 pl-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+          </svg>
+        </button>
+
+        <!-- OPTIONAL FLOATING NOTES DRAWER FOR FULLSCREEN MODE -->
+        <div
+          id="fsNotesDrawer"
+          class="hidden absolute bottom-5 right-5 z-30 w-[min(92vw,380px)] bg-zinc-950/90 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-4 flex flex-col gap-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-zinc-200 truncate" id="fsDrawerTitle">Producer Notes</p>
+              <p class="text-[11px] text-zinc-400" id="fsSaveIndicator">All changes saved</p>
+            </div>
+            <button
+              id="closeFsDrawerBtn"
+              type="button"
+              title="Close Notes Drawer"
+              class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+          <textarea
+            id="fsNotesTextarea"
+            rows="6"
+            placeholder="Type revision notes for this image..."
+            class="w-full bg-black/80 border border-zinc-800 focus:border-zinc-500 rounded-xl p-3 text-sm text-zinc-100 placeholder:text-zinc-600 resize-y min-h-[120px] max-h-[50vh] focus:outline-none select-text leading-relaxed"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- DOCKED NOTES SIDEBAR (Normal Single View) -->
+      <aside
+        id="notesSidebar"
+        class="w-full lg:w-80 xl:w-96 h-48 lg:h-auto shrink-0 bg-zinc-950 border-t lg:border-t-0 lg:border-l border-zinc-900 flex flex-col p-4 z-10"
+      >
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="min-w-0">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Revision Notes</h3>
+            <p id="sidebarFilenameSub" class="text-xs text-zinc-500 truncate mt-0.5">—</p>
+          </div>
+          <span id="saveStatusLabel" class="text-[11px] text-zinc-500 shrink-0">Saved</span>
+        </div>
+
+        <textarea
+          id="notesTextarea"
+          placeholder="Add notes for the designer on what needs to be changed..."
+          class="flex-1 w-full bg-black border border-zinc-800/90 focus:border-zinc-600 rounded-xl p-3.5 text-sm text-zinc-100 placeholder:text-zinc-600 resize-none focus:outline-none select-text leading-relaxed transition"
+        ></textarea>
+
+        <div class="mt-2.5 flex items-center justify-between text-[11px] text-zinc-600">
+          <span>← / → Prev & Next · ? Shortcuts</span>
+          <span>Auto-synced</span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 3. THUMBNAILS GRID VIEW (16:9 Draggable Cards on Pure Black) -->
+    <section id="gridViewSection" class="hidden flex-1 overflow-y-auto bg-black p-4 sm:p-6">
+      <div class="max-w-[1800px] mx-auto mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5"/>
+          </svg>
+          <span>Drag thumbnails to rearrange the review order for everyone</span>
+        </div>
+        <button
+          id="sortAzBtn"
+          type="button"
+          title="Reset thumbnail order alphabetically by filename"
+          class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition cursor-pointer"
+        >
+          Reset Order A–Z
+        </button>
+      </div>
+      <div id="thumbnailsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 max-w-[1800px] mx-auto">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SINGLE IMAGE DELETE CONFIRMATION MODAL                                -->
+  <!-- ===================================================================== -->
+  <div id="deleteSingleModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 text-red-400 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-red-950/60 border border-red-900/60 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold text-white">Delete this image?</h3>
+          <p id="deleteSingleFilename" class="text-xs text-zinc-400 truncate mt-0.5">filename.png</p>
+        </div>
+      </div>
+
+      <p id="deleteSingleNoteWarning" class="text-sm text-zinc-300 leading-relaxed mb-6">
+        This will remove this image and any attached notes from the shared workspace.
+      </p>
+
+      <div class="flex items-center justify-end gap-2.5">
+        <button
+          id="cancelDeleteSingleBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirmDeleteSingleBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-red-600 hover:bg-red-500 text-white transition cursor-pointer"
+        >
+          Delete Image
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- KEYBOARD SHORTCUTS (?) MODAL                                          -->
+  <!-- ===================================================================== -->
+  <div id="shortcutsModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-semibold text-white">Keyboard Shortcuts & Tips</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Quick controls for faster image reviews</p>
+        </div>
+        <button id="closeShortcutsBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Previous / Next image</span>
+          <div class="flex items-center gap-1.5">
+            <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">←</kbd>
+            <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">→</kbd>
+          </div>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Toggle Fullscreen mode</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">F</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Floating Notes drawer (in Fullscreen)</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">N</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Toggle Thumbnails / Single View</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">G</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Delete current image</span>
+          <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Del</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Show / Hide this Shortcuts menu</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">?</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5">
+          <span class="text-zinc-300">Exit Fullscreen or close dialogs</span>
+          <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Esc</kbd>
+        </div>
+      </div>
+
+      <div class="mt-4 p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed space-y-1">
+        <p>• <strong class="text-zinc-200">Reorder Sync:</strong> Dragging thumbnails in Grid View saves the new sequence for every workstation.</p>
+        <p>• <strong class="text-zinc-200">Revision Drop:</strong> Dropping an updated file with the exact same filename replaces the image while keeping its notes and position.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- "CLEAR ALL" CONFIRMATION MODAL                                        -->
+  <!-- ===================================================================== -->
+  <div id="clearConfirmModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 text-red-400 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-red-950/60 border border-red-900/60 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-white">Are you sure you want to clear all?</h3>
+          <p class="text-xs text-zinc-400">Daily batch reset</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-zinc-300 leading-relaxed mb-6">
+        This will permanently delete all <strong id="clearCountLabel" class="text-white">0</strong> images and their revision notes for everyone on the team so you can upload a fresh set.
+      </p>
+
+      <div class="flex items-center justify-end gap-2.5">
+        <button
+          id="cancelClearBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirmClearBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-medium bg-red-600 hover:bg-red-500 text-white transition cursor-pointer"
+        >
+          Yes, Clear Everything
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SUPABASE CONNECTION & CONFIG MODAL                                    -->
+  <!-- ===================================================================== -->
+  <div id="setupModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-semibold text-white">Cloud Sync & Workspace Settings</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Connect Supabase for real-time shared persistence across laptops</p>
+        </div>
+        <button id="closeSetupBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs text-zinc-300 leading-relaxed mb-4">
+        <strong class="text-white">Tip for GitHub Pages:</strong> Once you paste your Supabase URL and Anon Key directly into <code class="text-sky-300">APP_CONFIG</code> at the top of <code class="text-sky-300">index.html</code>, your producer and designer won't need to configure anything—they only enter the Team Passcode once! You can also test your keys below right now.
+      </div>
+
+      <form id="setupForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1">Supabase Project URL</label>
+          <input
+            id="cfgUrlInput"
+            type="url"
+            placeholder="https://your-project-id.supabase.co"
+            class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none select-text"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1">Supabase Anon Public Key</label>
+          <input
+            id="cfgKeyInput"
+            type="text"
+            placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            class="w-full bg-black border border-zinc-800 focus:border-zinc-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none select-text"
+          />
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-zinc-900 gap-2">
+          <button
+            id="lockDeviceNowBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition cursor-pointer"
+          >
+            Forget Passcode on This Machine
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="useLocalDemoBtn"
+              type="button"
+              class="px-3 py-2 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+            >
+              Use Local Demo
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black transition cursor-pointer"
+            >
+              Save & Connect
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * ========================================================================
+     * 1. TEAM DEPLOYMENT CONFIGURATION (EDIT BEFORE PUSHING TO GITHUB PAGES)
+     * ========================================================================
+     * Paste your Supabase Project URL and Anon Key below so everyone visiting
+     * your GitHub Pages link connects automatically with zero setup.
+     *
+     * Note on Passcode:
+     * - If you setup the `app_settings` table in Supabase (included in our SQL
+     *   guide), the passcode is verified against Supabase so it isn't even
+     *   visible in page source!
+     * - Otherwise, `FALLBACK_TEAM_PIN` below is used (set to "" to disable PIN).
+     */
+    const APP_CONFIG = {
+      SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co/rest/v1/",          // e.g. "https://xyzcompany.supabase.co"
+      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",     // e.g. "eyJhbGciOiJIUzI1NiIs..."
+      BUCKET_NAME: "review-images",
+      FALLBACK_TEAM_PIN: "1234"  // Used in Local Demo or if app_settings row is absent
+    };
+
+    // ========================================================================
+    // 2. STATE & STORAGE KEYS
+    // ========================================================================
+    const STORAGE_KEYS = {
+      SAVED_SB_URL: "img_review_sb_url",
+      SAVED_SB_KEY: "img_review_sb_key",
+      DEVICE_AUTH_HASH: "img_review_device_auth_v1",
+      SESSION_LAST_FILE: "img_review_active_filename",
+      SESSION_VIEW_MODE: "img_review_view_mode",
+      SESSION_SIDEBAR_OPEN: "img_review_sidebar_open"
+    };
+
+    const state = {
+      mode: "local", // 'supabase' | 'local'
+      supabase: null,
+      realtimeChannel: null,
+      items: [], // Ordered by sort_order then filename: { id, filename, storage_path, image_url, notes, sort_order, updated_at }
+      currentIndex: 0,
+      viewMode: sessionStorage.getItem(STORAGE_KEYS.SESSION_VIEW_MODE) || "single", // 'single' | 'grid'
+      sidebarOpen: sessionStorage.getItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN) !== "false",
+      isFullscreen: false,
+      fsDrawerOpen: false,
+      saveTimer: null,
+      idleTimer: null,
+      expectedPin: APP_CONFIG.FALLBACK_TEAM_PIN,
+      pendingDeleteItem: null,
+      draggedThumbIndex: null
+    };
+
+    // ========================================================================
+    // 3. DOM ELEMENTS
+    // ========================================================================
+    const els = {
+      toastContainer: document.getElementById("toastContainer"),
+      pinGateModal: document.getElementById("pinGateModal"),
+      pinForm: document.getElementById("pinForm"),
+      pinInput: document.getElementById("pinInput"),
+      pinError: document.getElementById("pinError"),
+      rememberDeviceCheckbox: document.getElementById("rememberDeviceCheckbox"),
+
+      dropOverlay: document.getElementById("dropOverlay"),
+      headerCounter: document.getElementById("headerCounter"),
+      headerFilename: document.getElementById("headerFilename"),
+      uploadProgressBadge: document.getElementById("uploadProgressBadge"),
+
+      cloudStatusBtn: document.getElementById("cloudStatusBtn"),
+      cloudStatusDot: document.getElementById("cloudStatusDot"),
+      cloudStatusText: document.getElementById("cloudStatusText"),
+
+      fileInput: document.getElementById("fileInput"),
+      addImagesBtn: document.getElementById("addImagesBtn"),
+      toggleViewBtn: document.getElementById("toggleViewBtn"),
+      iconGrid: document.getElementById("iconGrid"),
+      iconSingle: document.getElementById("iconSingle"),
+      toggleViewLabel: document.getElementById("toggleViewLabel"),
+      toggleSidebarBtn: document.getElementById("toggleSidebarBtn"),
+      clearAllBtn: document.getElementById("clearAllBtn"),
+      shortcutsHelpBtn: document.getElementById("shortcutsHelpBtn"),
+
+      emptyState: document.getElementById("emptyState"),
+      emptyDropBox: document.getElementById("emptyDropBox"),
+      singleViewSection: document.getElementById("singleViewSection"),
+      gridViewSection: document.getElementById("gridViewSection"),
+      thumbnailsGrid: document.getElementById("thumbnailsGrid"),
+      sortAzBtn: document.getElementById("sortAzBtn"),
+
+      stageWrapper: document.getElementById("stageWrapper"),
+      stageImage: document.getElementById("stageImage"),
+      imageSpinner: document.getElementById("imageSpinner"),
+
+      fsFilenameOverlay: document.getElementById("fsFilenameOverlay"),
+      fsCounter: document.getElementById("fsCounter"),
+      fsFilename: document.getElementById("fsFilename"),
+
+      fsNotesToggleBtn: document.getElementById("fsNotesToggleBtn"),
+      fsNoteBadgeDot: document.getElementById("fsNoteBadgeDot"),
+      deleteCurrentBtn: document.getElementById("deleteCurrentBtn"),
+      fullscreenBtn: document.getElementById("fullscreenBtn"),
+      iconEnterFs: document.getElementById("iconEnterFs"),
+      iconExitFs: document.getElementById("iconExitFs"),
+      fullscreenBtnLabel: document.getElementById("fullscreenBtnLabel"),
+
+      prevBtn: document.getElementById("prevBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+
+      fsNotesDrawer: document.getElementById("fsNotesDrawer"),
+      fsDrawerTitle: document.getElementById("fsDrawerTitle"),
+      fsSaveIndicator: document.getElementById("fsSaveIndicator"),
+      closeFsDrawerBtn: document.getElementById("closeFsDrawerBtn"),
+      fsNotesTextarea: document.getElementById("fsNotesTextarea"),
+
+      notesSidebar: document.getElementById("notesSidebar"),
+      sidebarFilenameSub: document.getElementById("sidebarFilenameSub"),
+      saveStatusLabel: document.getElementById("saveStatusLabel"),
+      notesTextarea: document.getElementById("notesTextarea"),
+
+      deleteSingleModal: document.getElementById("deleteSingleModal"),
+      deleteSingleFilename: document.getElementById("deleteSingleFilename"),
+      deleteSingleNoteWarning: document.getElementById("deleteSingleNoteWarning"),
+      cancelDeleteSingleBtn: document.getElementById("cancelDeleteSingleBtn"),
+      confirmDeleteSingleBtn: document.getElementById("confirmDeleteSingleBtn"),
+
+      shortcutsModal: document.getElementById("shortcutsModal"),
+      closeShortcutsBtn: document.getElementById("closeShortcutsBtn"),
+
+      clearConfirmModal: document.getElementById("clearConfirmModal"),
+      clearCountLabel: document.getElementById("clearCountLabel"),
+      cancelClearBtn: document.getElementById("cancelClearBtn"),
+      confirmClearBtn: document.getElementById("confirmClearBtn"),
+
+      setupModal: document.getElementById("setupModal"),
+      closeSetupBtn: document.getElementById("closeSetupBtn"),
+      setupForm: document.getElementById("setupForm"),
+      cfgUrlInput: document.getElementById("cfgUrlInput"),
+      cfgKeyInput: document.getElementById("cfgKeyInput"),
+      lockDeviceNowBtn: document.getElementById("lockDeviceNowBtn"),
+      useLocalDemoBtn: document.getElementById("useLocalDemoBtn")
+    };
+
+    // ========================================================================
+    // 4. LOCAL INDEXEDDB FALLBACK (Works immediately before Supabase setup)
+    // ========================================================================
+    const LocalDB = {
+      dbName: "ImageReviewStudioLocalDB",
+      storeName: "items",
+      open() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName, { keyPath: "id" });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      },
+      async getAll() {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readonly");
+          const req = tx.objectStore(this.storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      },
+      async put(item) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          tx.objectStore(this.storeName).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      },
+      async delete(id) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          tx.objectStore(this.storeName).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      },
+      async clear() {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          tx.objectStore(this.storeName).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+    };
+
+    // ========================================================================
+    // 5. UTILITY HELPERS
+    // ========================================================================
+    function sortAlphabetically(list) {
+      return [...list].sort((a, b) =>
+        a.filename.localeCompare(b.filename, undefined, { numeric: true, sensitivity: "base" })
+      );
+    }
+
+    function sortItems(list) {
+      return [...list].sort((a, b) => {
+        const orderA = typeof a.sort_order === "number" ? a.sort_order : Number.MAX_SAFE_INTEGER;
+        const orderB = typeof b.sort_order === "number" ? b.sort_order : Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.filename.localeCompare(b.filename, undefined, { numeric: true, sensitivity: "base" });
+      });
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.createElement("div");
+      toast.className = `px-4 py-2 rounded-xl text-xs font-medium shadow-2xl border backdrop-blur-md transition-opacity duration-300 ${
+        isError
+          ? "bg-red-950/90 text-red-200 border-red-800/80"
+          : "bg-zinc-900/95 text-zinc-100 border-zinc-700/80"
+      }`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    async function hashPin(pin) {
+      const msgBuffer = new TextEncoder().encode("img_studio_salt_" + pin);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setSaveStatus(text, isSaving = false) {
+      els.saveStatusLabel.textContent = text;
+      els.fsSaveIndicator.textContent = text;
+      els.saveStatusLabel.className = isSaving
+        ? "text-[11px] text-sky-400 shrink-0"
+        : "text-[11px] text-zinc-500 shrink-0";
+    }
+
+    function updateCloudBadge(status, label) {
+      els.cloudStatusText.textContent = label;
+      if (status === "connected") {
+        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      } else if (status === "error") {
+        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-red-400";
+      } else {
+        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-amber-400";
+      }
+    }
+
+    // ========================================================================
+    // 6. BACKEND INITIALIZATION & PASSCODE GATE
+    // ========================================================================
+    function getEffectiveCredentials() {
+      const url = (APP_CONFIG.SUPABASE_URL || localStorage.getItem(STORAGE_KEYS.SAVED_SB_URL) || "").trim();
+      const key = (APP_CONFIG.SUPABASE_ANON_KEY || localStorage.getItem(STORAGE_KEYS.SAVED_SB_KEY) || "").trim();
+      return { url, key };
+    }
+
+    async function initBackendConnection() {
+      if (state.realtimeChannel && state.supabase) {
+        state.supabase.removeChannel(state.realtimeChannel);
+        state.realtimeChannel = null;
+      }
+
+      const { url, key } = getEffectiveCredentials();
+      els.cfgUrlInput.value = url;
+      els.cfgKeyInput.value = key;
+
+      if (url && key && window.supabase) {
+        try {
+          state.supabase = window.supabase.createClient(url, key);
+          state.mode = "supabase";
+
+          // Optional: Fetch team_pin from Supabase app_settings table if present
+          const { data: pinRow } = await state.supabase
+            .from("app_settings")
+            .select("value")
+            .eq("key", "team_pin")
+            .maybeSingle();
+
+          if (pinRow && typeof pinRow.value === "string") {
+            state.expectedPin = pinRow.value;
+          } else {
+            state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
+          }
+
+          updateCloudBadge("connected", "Supabase Live");
+        } catch (err) {
+          console.error("Supabase init error:", err);
+          state.mode = "local";
+          updateCloudBadge("error", "Sync Error");
+        }
+      } else {
+        state.mode = "local";
+        state.supabase = null;
+        state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
+        updateCloudBadge("local", "Local Demo");
+      }
+    }
+
+    async function verifyDevicePasscodeGate() {
+      const requiredPin = (state.expectedPin || "").trim();
+      if (!requiredPin) {
+        els.pinGateModal.classList.add("hidden");
+        return true;
+      }
+
+      const expectedHash = await hashPin(requiredPin);
+      const savedHash = localStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
+      const sessionUnlocked = sessionStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
+
+      if (savedHash === expectedHash || sessionUnlocked === expectedHash) {
+        els.pinGateModal.classList.add("hidden");
+        return true;
+      }
+
+      // Show PIN Gate
+      els.pinGateModal.classList.remove("hidden");
+      setTimeout(() => els.pinInput.focus(), 50);
+
+      return new Promise(resolve => {
+        els.pinForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const entered = els.pinInput.value.trim();
+          if (entered === requiredPin) {
+            const hash = await hashPin(requiredPin);
+            if (els.rememberDeviceCheckbox.checked) {
+              localStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, hash);
+            } else {
+              sessionStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, hash);
+            }
+            els.pinError.classList.add("hidden");
+            els.pinInput.value = "";
+            els.pinGateModal.classList.add("hidden");
+            resolve(true);
+          } else {
+            els.pinError.classList.remove("hidden");
+            els.pinInput.select();
+          }
+        };
+      });
+    }
+
+    // ========================================================================
+    // 7. DATA LOADING & REAL-TIME SUBSCRIPTION
+    // ========================================================================
+    async function loadAllItems(preserveActiveFilename = true) {
+      const previousActiveFilename = preserveActiveFilename
+        ? (state.items[state.currentIndex]?.filename || sessionStorage.getItem(STORAGE_KEYS.SESSION_LAST_FILE))
+        : null;
+
+      if (state.mode === "supabase" && state.supabase) {
+        const { data, error } = await state.supabase
+          .from("review_items")
+          .select("*");
+
+        if (error) {
+          console.error("Failed loading review_items:", error);
+          updateCloudBadge("error", "DB Setup Needed");
+        } else {
+          state.items = sortItems(data || []);
+          updateCloudBadge("connected", "Supabase Live");
+        }
+      } else {
+        const localData = await LocalDB.getAll();
+        state.items = sortItems(localData);
+      }
+
+      // Restore exact image index if accidental refresh happened
+      if (previousActiveFilename && state.items.length > 0) {
+        const foundIdx = state.items.findIndex(item => item.filename === previousActiveFilename);
+        state.currentIndex = foundIdx >= 0 ? foundIdx : Math.min(state.currentIndex, state.items.length - 1);
+      } else {
+        state.currentIndex = 0;
+      }
+
+      renderWorkspace();
+    }
+
+    function subscribeRealtime() {
+      if (state.mode !== "supabase" || !state.supabase) return;
+
+      state.realtimeChannel = state.supabase
+        .channel("review_items_live_sync")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "review_items" },
+          (payload) => {
+            handleRealtimeEvent(payload);
+          }
+        )
+        .subscribe();
+    }
+
+    function handleRealtimeEvent(payload) {
+      const currentActiveId = state.items[state.currentIndex]?.id;
+      const isActivelyTyping =
+        document.activeElement === els.notesTextarea ||
+        document.activeElement === els.fsNotesTextarea;
+
+      if (payload.eventType === "INSERT") {
+        const exists = state.items.some(i => i.id === payload.new.id);
+        if (!exists) {
+          state.items = sortItems([...state.items, payload.new]);
+          if (currentActiveId) {
+            const idx = state.items.findIndex(i => i.id === currentActiveId);
+            if (idx >= 0) state.currentIndex = idx;
+          }
+          renderWorkspace();
+        }
+      } else if (payload.eventType === "UPDATE") {
+        const existingIdx = state.items.findIndex(i => i.id === payload.new.id);
+        if (existingIdx >= 0) {
+          const wasCurrentItem = state.items[existingIdx].id === currentActiveId;
+          state.items[existingIdx] = { ...state.items[existingIdx], ...payload.new };
+          state.items = sortItems(state.items);
+
+          if (currentActiveId) {
+            const newActiveIdx = state.items.findIndex(i => i.id === currentActiveId);
+            if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
+          }
+
+          // Update textarea live for Designer/Producer unless they are actively mid-keystroke on this exact note
+          if (wasCurrentItem && !isActivelyTyping) {
+            els.notesTextarea.value = payload.new.notes || "";
+            els.fsNotesTextarea.value = payload.new.notes || "";
+          }
+
+          renderHeaderReference();
+          els.prevBtn.disabled = state.currentIndex <= 0;
+          els.nextBtn.disabled = state.currentIndex >= state.items.length - 1;
+          updateNoteIndicatorsOnly();
+          if (state.viewMode === "grid") renderGrid();
+        }
+      } else if (payload.eventType === "DELETE") {
+        state.items = state.items.filter(i => i.id !== payload.old.id);
+        if (currentActiveId && currentActiveId !== payload.old.id) {
+          const keptIdx = state.items.findIndex(i => i.id === currentActiveId);
+          if (keptIdx >= 0) state.currentIndex = keptIdx;
+        } else if (state.currentIndex >= state.items.length) {
+          state.currentIndex = Math.max(0, state.items.length - 1);
+        }
+        renderWorkspace();
+      }
+    }
+
+    // ========================================================================
+    // 8. IMAGE UPLOADING (Single or Multiple, Preserves Custom Order)
+    // ========================================================================
+    async function handleFilesUpload(fileList) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+      if (files.length === 0) return;
+
+      const wasEmpty = state.items.length === 0;
+      const previousFilename = state.items[state.currentIndex]?.filename;
+
+      els.uploadProgressBadge.classList.remove("hidden");
+      let uploadedCount = 0;
+
+      // Sort incoming batch alphabetically first
+      files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+      const firstUploadedFilename = files[0].name;
+
+      // Determine starting sort_order so new drops append cleanly after any custom arrangement
+      let nextSortOrder = state.items.reduce(
+        (max, item, idx) => Math.max(max, typeof item.sort_order === "number" ? item.sort_order : idx),
+        -1
+      ) + 1;
+
+      for (const file of files) {
+        uploadedCount++;
+        els.uploadProgressBadge.textContent = `Uploading ${uploadedCount} / ${files.length}...`;
+
+        // Check if an image with the exact same filename already exists (replace image, keep notes & sort_order!)
+        const existingItem = state.items.find(
+          i => i.filename.toLowerCase() === file.name.toLowerCase()
+        );
+
+        if (state.mode === "supabase" && state.supabase) {
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const storagePath = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`;
+
+          const { error: uploadErr } = await state.supabase.storage
+            .from(APP_CONFIG.BUCKET_NAME)
+            .upload(storagePath, file, { cacheControl: "3600", upsert: false });
+
+          if (uploadErr) {
+            console.error("Storage upload error:", uploadErr);
+            showToast(`Upload failed for ${file.name}: ${uploadErr.message}`, true);
+            continue;
+          }
+
+          const { data: publicUrlData } = state.supabase.storage
+            .from(APP_CONFIG.BUCKET_NAME)
+            .getPublicUrl(storagePath);
+
+          const publicUrl = publicUrlData.publicUrl;
+
+          if (existingItem) {
+            if (existingItem.storage_path) {
+              await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove([existingItem.storage_path]);
+            }
+            const { data: updatedRow } = await state.supabase
+              .from("review_items")
+              .update({
+                filename: file.name,
+                storage_path: storagePath,
+                image_url: publicUrl,
+                updated_at: new Date().toISOString()
+              })
+              .eq("id", existingItem.id)
+              .select()
+              .single();
+
+            if (updatedRow) {
+              state.items = state.items.map(i => (i.id === existingItem.id ? updatedRow : i));
+            }
+          } else {
+            const assignedOrder = nextSortOrder++;
+            let { data: insertedRow, error: insertErr } = await state.supabase
+              .from("review_items")
+              .insert({
+                filename: file.name,
+                storage_path: storagePath,
+                image_url: publicUrl,
+                notes: "",
+                sort_order: assignedOrder
+              })
+              .select()
+              .single();
+
+            // Fallback in case user ran an older SQL schema without sort_order column
+            if (insertErr && String(insertErr.message || "").includes("sort_order")) {
+              const fallbackRes = await state.supabase
+                .from("review_items")
+                .insert({
+                  filename: file.name,
+                  storage_path: storagePath,
+                  image_url: publicUrl,
+                  notes: ""
+                })
+                .select()
+                .single();
+              insertedRow = fallbackRes.data;
+              insertErr = fallbackRes.error;
+            }
+
+            if (!insertErr && insertedRow) {
+              const alreadyAddedByRealtime = state.items.some(i => i.id === insertedRow.id);
+              if (!alreadyAddedByRealtime) {
+                state.items.push(insertedRow);
+              }
+            }
+          }
+        } else {
+          // Local Demo Mode (IndexedDB)
+          const dataUrl = await fileToDataUrl(file);
+          if (existingItem) {
+            const updated = {
+              ...existingItem,
+              filename: file.name,
+              image_url: dataUrl,
+              updated_at: new Date().toISOString()
+            };
+            await LocalDB.put(updated);
+            state.items = state.items.map(i => (i.id === existingItem.id ? updated : i));
+          } else {
+            const newItem = {
+              id: crypto.randomUUID(),
+              filename: file.name,
+              storage_path: "",
+              image_url: dataUrl,
+              notes: "",
+              sort_order: nextSortOrder++,
+              updated_at: new Date().toISOString()
+            };
+            await LocalDB.put(newItem);
+            state.items.push(newItem);
+          }
+        }
+      }
+
+      state.items = sortItems(state.items);
+
+      // Keep active position if viewing existing batch, or start at 0 if batch was empty
+      const targetFilename = wasEmpty ? firstUploadedFilename : (previousFilename || firstUploadedFilename);
+      const targetIdx = state.items.findIndex(i => i.filename === targetFilename);
+      state.currentIndex = targetIdx >= 0 ? targetIdx : 0;
+
+      els.uploadProgressBadge.classList.add("hidden");
+      renderWorkspace();
+    }
+
+    // ========================================================================
+    // 8B. PERSISTENT THUMBNAIL REORDERING & SINGLE IMAGE DELETION
+    // ========================================================================
+    async function persistCurrentItemOrder() {
+      const nowIso = new Date().toISOString();
+      state.items.forEach((item, index) => {
+        item.sort_order = index;
+        item.updated_at = nowIso;
+      });
+
+      try {
+        if (state.mode === "supabase" && state.supabase) {
+          const results = await Promise.all(
+            state.items.map(item =>
+              state.supabase
+                .from("review_items")
+                .update({ sort_order: item.sort_order, updated_at: nowIso })
+                .eq("id", item.id)
+            )
+          );
+          const errResult = results.find(r => r.error);
+          if (errResult?.error) throw errResult.error;
+          showToast("New thumbnail order saved for all workstations");
+        } else {
+          await Promise.all(state.items.map(item => LocalDB.put(item)));
+          showToast("Thumbnail order saved");
+        }
+      } catch (err) {
+        console.error("Failed persisting sort_order:", err);
+        showToast("Could not sync order — ensure sort_order column exists in Supabase", true);
+      }
+    }
+
+    async function reorderThumbnails(fromIndex, toIndex) {
+      if (
+        fromIndex === null ||
+        toIndex === null ||
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= state.items.length ||
+        toIndex >= state.items.length
+      ) {
+        return;
+      }
+
+      const activeId = state.items[state.currentIndex]?.id;
+      const updated = [...state.items];
+      const [movedItem] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, movedItem);
+      state.items = updated;
+
+      if (activeId) {
+        const newActiveIdx = state.items.findIndex(i => i.id === activeId);
+        if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
+      }
+
+      renderWorkspace();
+      await persistCurrentItemOrder();
+    }
+
+    async function resetOrderAlphabetically() {
+      if (state.items.length < 2) return;
+      const activeId = state.items[state.currentIndex]?.id;
+      state.items = sortAlphabetically(state.items);
+      if (activeId) {
+        const newActiveIdx = state.items.findIndex(i => i.id === activeId);
+        if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
+      }
+      renderWorkspace();
+      await persistCurrentItemOrder();
+    }
+
+    function openDeleteSingleModal(item) {
+      if (!item) return;
+      state.pendingDeleteItem = item;
+      els.deleteSingleFilename.textContent = item.filename;
+      const hasNote = Boolean(item.notes && item.notes.trim().length > 0);
+      els.deleteSingleNoteWarning.textContent = hasNote
+        ? "This image has producer revision notes attached. Deleting it will permanently remove both the image and its notes for everyone."
+        : "This will permanently remove this image from the shared review batch for everyone.";
+      els.deleteSingleModal.classList.remove("hidden");
+    }
+
+    async function executeDeleteSingleItem() {
+      const target = state.pendingDeleteItem;
+      if (!target) return;
+
+      els.confirmDeleteSingleBtn.disabled = true;
+      els.confirmDeleteSingleBtn.textContent = "Deleting...";
+
+      try {
+        if (state.mode === "supabase" && state.supabase) {
+          if (target.storage_path) {
+            await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove([target.storage_path]);
+          }
+          const { error } = await state.supabase
+            .from("review_items")
+            .delete()
+            .eq("id", target.id);
+          if (error) throw error;
+        } else {
+          await LocalDB.delete(target.id);
+        }
+
+        const currentActiveId = state.items[state.currentIndex]?.id;
+        const deletedIdx = state.items.findIndex(i => i.id === target.id);
+        state.items = state.items.filter(i => i.id !== target.id);
+
+        if (state.items.length === 0) {
+          state.currentIndex = 0;
+          sessionStorage.removeItem(STORAGE_KEYS.SESSION_LAST_FILE);
+        } else if (currentActiveId && currentActiveId !== target.id) {
+          const keptIdx = state.items.findIndex(i => i.id === currentActiveId);
+          state.currentIndex = keptIdx >= 0 ? keptIdx : 0;
+        } else {
+          state.currentIndex = Math.min(Math.max(0, deletedIdx), state.items.length - 1);
+        }
+
+        state.pendingDeleteItem = null;
+        els.deleteSingleModal.classList.add("hidden");
+        renderWorkspace();
+        showToast(`Deleted ${target.filename}`);
+      } catch (err) {
+        console.error("Single delete failed:", err);
+        showToast("Could not delete image. Please check connection.", true);
+      } finally {
+        els.confirmDeleteSingleBtn.disabled = false;
+        els.confirmDeleteSingleBtn.textContent = "Delete Image";
+      }
+    }
+
+    // ========================================================================
+    // 9. NOTES AUTO-SAVING (Per-Image Persistence)
+    // ========================================================================
+    function handleNoteInput(newText, source) {
+      const current = state.items[state.currentIndex];
+      if (!current) return;
+
+      current.notes = newText;
+
+      // Mirror between Normal Sidebar & Fullscreen Floating Drawer
+      if (source === "sidebar") {
+        els.fsNotesTextarea.value = newText;
+      } else {
+        els.notesTextarea.value = newText;
+      }
+
+      updateNoteIndicatorsOnly();
+      setSaveStatus("Saving...", true);
+
+      if (state.saveTimer) clearTimeout(state.saveTimer);
+      const itemToSave = { ...current };
+      state.saveTimer = setTimeout(() => persistNoteNow(itemToSave), 350);
+    }
+
+    async function persistNoteNow(itemSnapshot) {
+      if (!itemSnapshot) return;
+      try {
+        if (state.mode === "supabase" && state.supabase) {
+          const { error } = await state.supabase
+            .from("review_items")
+            .update({
+              notes: itemSnapshot.notes,
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", itemSnapshot.id);
+
+          if (error) throw error;
+          setSaveStatus("Saved to Cloud", false);
+        } else {
+          await LocalDB.put({
+            ...itemSnapshot,
+            updated_at: new Date().toISOString()
+          });
+          setSaveStatus("Saved Locally", false);
+        }
+      } catch (err) {
+        console.error("Failed saving note:", err);
+        setSaveStatus("Retry saving...", true);
+      }
+    }
+
+    // ========================================================================
+    // 10. CLEAR ALL (Daily Batch Reset with Storage Cleanup)
+    // ========================================================================
+    async function executeClearAll() {
+      els.confirmClearBtn.disabled = true;
+      els.confirmClearBtn.textContent = "Clearing...";
+
+      try {
+        if (state.mode === "supabase" && state.supabase) {
+          const paths = state.items.map(i => i.storage_path).filter(Boolean);
+          if (paths.length > 0) {
+            // Supabase remove supports batches up to 1000 paths
+            await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove(paths);
+          }
+          const ids = state.items.map(i => i.id);
+          if (ids.length > 0) {
+            await state.supabase.from("review_items").delete().in("id", ids);
+          }
+        } else {
+          await LocalDB.clear();
+        }
+
+        state.items = [];
+        state.currentIndex = 0;
+        sessionStorage.removeItem(STORAGE_KEYS.SESSION_LAST_FILE);
+        els.clearConfirmModal.classList.add("hidden");
+        renderWorkspace();
+        showToast("Cleared all images and notes");
+      } catch (err) {
+        console.error("Clear all failed:", err);
+        showToast("Could not clear batch completely. Please check connection.", true);
+      } finally {
+        els.confirmClearBtn.disabled = false;
+        els.confirmClearBtn.textContent = "Yes, Clear Everything";
+      }
+    }
+
+    // ========================================================================
+    // 11. UI RENDERING, NAVIGATION & PRELOADING
+    // ========================================================================
+    function renderWorkspace() {
+      const count = state.items.length;
+      const hasItems = count > 0;
+
+      els.toggleViewBtn.disabled = !hasItems;
+      els.toggleSidebarBtn.disabled = !hasItems || state.viewMode === "grid";
+      els.clearAllBtn.disabled = !hasItems;
+
+      if (!hasItems) {
+        if (state.isFullscreen) exitFullscreenMode();
+        els.emptyState.classList.remove("hidden");
+        els.singleViewSection.classList.add("hidden");
+        els.gridViewSection.classList.add("hidden");
+        els.headerCounter.classList.add("hidden");
+        els.headerFilename.textContent = "No images loaded";
+        els.headerFilename.title = "";
+        return;
+      }
+
+      els.emptyState.classList.add("hidden");
+
+      // Clamp currentIndex safely
+      if (state.currentIndex < 0) state.currentIndex = 0;
+      if (state.currentIndex >= count) state.currentIndex = count - 1;
+
+      // View Toggle Button UI
+      if (state.viewMode === "grid") {
+        els.singleViewSection.classList.add("hidden");
+        els.gridViewSection.classList.remove("hidden");
+        els.iconGrid.classList.add("hidden");
+        els.iconSingle.classList.remove("hidden");
+        els.toggleViewLabel.textContent = "Single View";
+        renderHeaderReference();
+        renderGrid();
+      } else {
+        els.gridViewSection.classList.add("hidden");
+        els.singleViewSection.classList.remove("hidden");
+        els.iconSingle.classList.add("hidden");
+        els.iconGrid.classList.remove("hidden");
+        els.toggleViewLabel.textContent = "Thumbnails";
+        els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
+        renderCurrentSingleImage();
+      }
+    }
+
+    function renderHeaderReference() {
+      const count = state.items.length;
+      const current = state.items[state.currentIndex];
+      if (!current) return;
+
+      const padLen = String(count).length < 2 ? 2 : String(count).length;
+      const counterStr = `${String(state.currentIndex + 1).padStart(padLen, "0")} / ${String(count).padStart(padLen, "0")}`;
+
+      els.headerCounter.textContent = counterStr;
+      els.headerCounter.classList.remove("hidden");
+
+      if (state.viewMode === "grid") {
+        els.headerFilename.textContent = `All Images (${count})`;
+        els.headerFilename.title = "";
+      } else {
+        els.headerFilename.textContent = current.filename;
+        els.headerFilename.title = current.filename;
+      }
+
+      // Fullscreen reference pill
+      els.fsCounter.textContent = counterStr;
+      els.fsFilename.textContent = current.filename;
+      els.fsDrawerTitle.textContent = `Notes — ${current.filename}`;
+      els.sidebarFilenameSub.textContent = current.filename;
+
+      sessionStorage.setItem(STORAGE_KEYS.SESSION_LAST_FILE, current.filename);
+    }
+
+    function renderCurrentSingleImage() {
+      const current = state.items[state.currentIndex];
+      if (!current) return;
+
+      renderHeaderReference();
+
+      // Load image cleanly
+      if (els.stageImage.dataset.activeId !== current.id) {
+        els.imageSpinner.classList.remove("hidden");
+        els.stageImage.dataset.activeId = current.id;
+        els.stageImage.src = current.image_url;
+      }
+
+      // Update Prev / Next button states
+      els.prevBtn.disabled = state.currentIndex <= 0;
+      els.nextBtn.disabled = state.currentIndex >= state.items.length - 1;
+
+      // Sync notes textareas
+      els.notesTextarea.value = current.notes || "";
+      els.fsNotesTextarea.value = current.notes || "";
+      setSaveStatus(state.mode === "supabase" ? "Saved to Cloud" : "Saved Locally", false);
+
+      updateNoteIndicatorsOnly();
+      preloadNeighbors();
+    }
+
+    function updateNoteIndicatorsOnly() {
+      const current = state.items[state.currentIndex];
+      const hasNote = Boolean(current && current.notes && current.notes.trim().length > 0);
+      els.fsNoteBadgeDot.classList.toggle("hidden", !hasNote);
+    }
+
+    function preloadNeighbors() {
+      const indices = [state.currentIndex - 1, state.currentIndex + 1];
+      indices.forEach(idx => {
+        if (idx >= 0 && idx < state.items.length) {
+          const preloadImg = new Image();
+          preloadImg.src = state.items[idx].image_url;
+        }
+      });
+    }
+
+    function renderGrid() {
+      const count = state.items.length;
+      const padLen = String(count).length < 2 ? 2 : String(count).length;
+
+      els.thumbnailsGrid.innerHTML = "";
+      state.items.forEach((item, idx) => {
+        const isCurrent = idx === state.currentIndex;
+        const hasNotes = Boolean(item.notes && item.notes.trim().length > 0);
+        const indexStr = String(idx + 1).padStart(padLen, "0");
+        const escapedFilename = item.filename.replace(/"/g, "&quot;");
+
+        const card = document.createElement("div");
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        card.setAttribute("draggable", "true");
+        card.dataset.index = String(idx);
+        card.className = `group text-left rounded-xl overflow-hidden bg-zinc-950 border transition cursor-grab active:cursor-grabbing flex flex-col focus:outline-none ${
+          isCurrent
+            ? "border-zinc-400 ring-1 ring-zinc-400/50"
+            : "border-zinc-900 hover:border-zinc-700"
+        }`;
+
+        card.innerHTML = `
+          <div class="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
+            <img
+              src="${item.image_url}"
+              alt="${escapedFilename}"
+              loading="lazy"
+              draggable="false"
+              class="w-full h-full object-contain group-hover:scale-[1.015] transition duration-200 pointer-events-none"
+            />
+            <span class="absolute top-2 left-2 flex items-center gap-1.5 text-[11px] font-mono bg-black/75 backdrop-blur-sm text-zinc-300 border border-white/10 px-2 py-0.5 rounded-md pointer-events-none">
+              <svg class="w-3 h-3 text-zinc-500" fill="currentColor" viewBox="0 0 16 16">
+                <circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/>
+                <circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/>
+                <circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/>
+              </svg>
+              ${indexStr}
+            </span>
+            <div class="absolute top-2 right-2 flex items-center gap-1.5">
+              ${
+                hasNotes
+                  ? `<span class="flex items-center gap-1 text-[11px] font-medium bg-sky-500/20 backdrop-blur-md text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-md pointer-events-none">
+                       <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                       Notes
+                     </span>`
+                  : ""
+              }
+              <button
+                type="button"
+                data-delete-btn="true"
+                title="Delete ${escapedFilename}"
+                class="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 w-7 h-7 rounded-lg bg-black/80 hover:bg-red-600 backdrop-blur-md text-zinc-300 hover:text-white border border-white/15 hover:border-red-500 flex items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="p-3 border-t border-zinc-900/90 flex-1 flex flex-col justify-between gap-1 pointer-events-none">
+            <p class="text-xs font-medium text-zinc-200 truncate" title="${escapedFilename}">
+              ${item.filename}
+            </p>
+            <p class="text-[11px] ${hasNotes ? "text-zinc-400" : "text-zinc-600"} truncate">
+              ${hasNotes ? item.notes.trim().replace(/\n+/g, " · ") : "No notes"}
+            </p>
+          </div>
+        `;
+
+        // Delete button click inside thumbnail
+        const delBtn = card.querySelector("[data-delete-btn]");
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openDeleteSingleModal(item);
+        });
+        delBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+
+        // Open Single View on click or Enter key
+        card.addEventListener("click", () => {
+          state.currentIndex = idx;
+          state.viewMode = "single";
+          sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, "single");
+          renderWorkspace();
+        });
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            state.currentIndex = idx;
+            state.viewMode = "single";
+            sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, "single");
+            renderWorkspace();
+          }
+        });
+
+        // Drag & Drop Reordering Handlers
+        card.addEventListener("dragstart", (e) => {
+          state.draggedThumbIndex = idx;
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(idx));
+          requestAnimationFrame(() => card.classList.add("thumb-dragging"));
+        });
+
+        card.addEventListener("dragover", (e) => {
+          if (state.draggedThumbIndex === null || state.draggedThumbIndex === idx) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          card.classList.add("thumb-drop-target");
+        });
+
+        card.addEventListener("dragleave", () => {
+          card.classList.remove("thumb-drop-target");
+        });
+
+        card.addEventListener("drop", (e) => {
+          if (state.draggedThumbIndex === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          card.classList.remove("thumb-drop-target");
+          const fromIdx = state.draggedThumbIndex;
+          state.draggedThumbIndex = null;
+          reorderThumbnails(fromIdx, idx);
+        });
+
+        card.addEventListener("dragend", () => {
+          state.draggedThumbIndex = null;
+          card.classList.remove("thumb-dragging");
+          els.thumbnailsGrid
+            .querySelectorAll(".thumb-drop-target")
+            .forEach(el => el.classList.remove("thumb-drop-target"));
+        });
+
+        els.thumbnailsGrid.appendChild(card);
+      });
+    }
+
+    function navigateStep(delta) {
+      if (state.items.length === 0) return;
+      const nextIdx = state.currentIndex + delta;
+      if (nextIdx >= 0 && nextIdx < state.items.length) {
+        // Flush any pending save before switching frames
+        if (state.saveTimer) {
+          clearTimeout(state.saveTimer);
+          state.saveTimer = null;
+          persistNoteNow(state.items[state.currentIndex]);
+        }
+        state.currentIndex = nextIdx;
+        renderCurrentSingleImage();
+        wakeStageControls();
+      }
+    }
+
+    // ========================================================================
+    // 12. DISAPPEARING OVERLAY CONTROLS & FULLSCREEN MODE
+    // ========================================================================
+    function wakeStageControls() {
+      els.stageWrapper.classList.remove("controls-hidden");
+      if (state.idleTimer) clearTimeout(state.idleTimer);
+
+      state.idleTimer = setTimeout(() => {
+        const hoveringDrawer = !els.fsNotesDrawer.classList.contains("hidden") &&
+          (els.fsNotesDrawer.matches(":hover") || document.activeElement === els.fsNotesTextarea);
+        if (!hoveringDrawer) {
+          els.stageWrapper.classList.add("controls-hidden");
+        }
+      }, 2200);
+    }
+
+    async function toggleFullscreenMode() {
+      if (!state.isFullscreen) {
+        try {
+          if (els.stageWrapper.requestFullscreen) {
+            await els.stageWrapper.requestFullscreen();
+          } else if (els.stageWrapper.webkitRequestFullscreen) {
+            await els.stageWrapper.webkitRequestFullscreen();
+          } else {
+            els.stageWrapper.classList.add("pseudo-fullscreen");
+            syncFullscreenUI(true);
+          }
+        } catch {
+          // Graceful fallback if embedded inside a restricted iframe
+          els.stageWrapper.classList.add("pseudo-fullscreen");
+          syncFullscreenUI(true);
+        }
+      } else {
+        await exitFullscreenMode();
+      }
+    }
+
+    async function exitFullscreenMode() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+        } catch {}
+      }
+      els.stageWrapper.classList.remove("pseudo-fullscreen");
+      syncFullscreenUI(false);
+    }
+
+    function syncFullscreenUI(active) {
+      state.isFullscreen = active;
+      els.stageWrapper.classList.toggle("is-fullscreen", active);
+      els.iconEnterFs.classList.toggle("hidden", active);
+      els.iconExitFs.classList.toggle("hidden", !active);
+      els.fullscreenBtnLabel.textContent = active ? "Exit Fullscreen" : "Fullscreen";
+
+      els.fsFilenameOverlay.classList.toggle("hidden", !active);
+      els.fsNotesToggleBtn.classList.toggle("hidden", !active);
+      els.fsNotesToggleBtn.classList.toggle("flex", active);
+
+      if (!active) {
+        state.fsDrawerOpen = false;
+        els.fsNotesDrawer.classList.add("hidden");
+      }
+      wakeStageControls();
+    }
+
+    function toggleFsNotesDrawer() {
+      if (!state.isFullscreen) return;
+      state.fsDrawerOpen = !state.fsDrawerOpen;
+      els.fsNotesDrawer.classList.toggle("hidden", !state.fsDrawerOpen);
+      if (state.fsDrawerOpen) {
+        els.fsNotesTextarea.focus();
+      }
+    }
+
+    // ========================================================================
+    // 13. EVENT LISTENERS
+    // ========================================================================
+    function bindEvents() {
+      // Stage image loading spinner & idle mouse movement wake listeners
+      els.stageImage.addEventListener("load", () => els.imageSpinner.classList.add("hidden"));
+      els.stageImage.addEventListener("error", () => els.imageSpinner.classList.add("hidden"));
+      els.stageWrapper.addEventListener("mousemove", wakeStageControls);
+      els.stageWrapper.addEventListener("touchstart", wakeStageControls, { passive: true });
+      els.stageWrapper.addEventListener("click", wakeStageControls);
+
+      // Sync UI whenever native browser fullscreen is entered or exited (e.g. via Esc)
+      document.addEventListener("fullscreenchange", () => {
+        syncFullscreenUI(Boolean(document.fullscreenElement));
+      });
+      document.addEventListener("webkitfullscreenchange", () => {
+        syncFullscreenUI(Boolean(document.webkitFullscreenElement));
+      });
+
+      // Navigation, Delete & Fullscreen Buttons
+      els.prevBtn.addEventListener("click", () => navigateStep(-1));
+      els.nextBtn.addEventListener("click", () => navigateStep(1));
+      els.deleteCurrentBtn.addEventListener("click", () => {
+        const current = state.items[state.currentIndex];
+        if (current) openDeleteSingleModal(current);
+      });
+      els.fullscreenBtn.addEventListener("click", toggleFullscreenMode);
+      els.fsNotesToggleBtn.addEventListener("click", toggleFsNotesDrawer);
+      els.closeFsDrawerBtn.addEventListener("click", () => {
+        state.fsDrawerOpen = false;
+        els.fsNotesDrawer.classList.add("hidden");
+      });
+
+      // Single Image Delete Modal & Reset A-Z Order
+      els.cancelDeleteSingleBtn.addEventListener("click", () => {
+        state.pendingDeleteItem = null;
+        els.deleteSingleModal.classList.add("hidden");
+      });
+      els.confirmDeleteSingleBtn.addEventListener("click", executeDeleteSingleItem);
+      els.sortAzBtn.addEventListener("click", resetOrderAlphabetically);
+
+      // Keyboard Shortcuts (?) Modal
+      els.shortcutsHelpBtn.addEventListener("click", () => {
+        els.shortcutsModal.classList.toggle("hidden");
+      });
+      els.closeShortcutsBtn.addEventListener("click", () => {
+        els.shortcutsModal.classList.add("hidden");
+      });
+      els.shortcutsModal.addEventListener("click", (e) => {
+        if (e.target === els.shortcutsModal) els.shortcutsModal.classList.add("hidden");
+      });
+
+      // File Input & Empty DropBox Click
+      els.addImagesBtn.addEventListener("click", () => els.fileInput.click());
+      els.emptyDropBox.addEventListener("click", () => els.fileInput.click());
+      els.fileInput.addEventListener("change", (e) => {
+        if (e.target.files?.length) {
+          handleFilesUpload(e.target.files);
+          e.target.value = "";
+        }
+      });
+
+      // Full-Window Drag & Drop Anytime
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => {
+        if (!e.dataTransfer?.types?.includes("Files")) return;
+        e.preventDefault();
+        dragDepth++;
+        els.dropOverlay.classList.add("drop-active");
+      });
+      window.addEventListener("dragover", (e) => {
+        if (!e.dataTransfer?.types?.includes("Files")) return;
+        e.preventDefault();
+      });
+      window.addEventListener("dragleave", (e) => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          els.dropOverlay.classList.remove("drop-active");
+        }
+      });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        els.dropOverlay.classList.remove("drop-active");
+        if (!els.pinGateModal.classList.contains("hidden")) return;
+        if (e.dataTransfer?.files?.length) {
+          handleFilesUpload(e.dataTransfer.files);
+        }
+      });
+
+      // View Toggle (Single vs Grid)
+      els.toggleViewBtn.addEventListener("click", () => {
+        if (state.items.length === 0) return;
+        if (state.isFullscreen) exitFullscreenMode();
+        state.viewMode = state.viewMode === "single" ? "grid" : "single";
+        sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, state.viewMode);
+        renderWorkspace();
+      });
+
+      // Sidebar Notes Toggle in Normal View
+      els.toggleSidebarBtn.addEventListener("click", () => {
+        state.sidebarOpen = !state.sidebarOpen;
+        sessionStorage.setItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN, String(state.sidebarOpen));
+        els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
+      });
+
+      // Notes Textarea Live Sync
+      els.notesTextarea.addEventListener("input", (e) => handleNoteInput(e.target.value, "sidebar"));
+      els.fsNotesTextarea.addEventListener("input", (e) => handleNoteInput(e.target.value, "drawer"));
+
+      // Flush pending note on accidental refresh / tab close
+      window.addEventListener("beforeunload", () => {
+        if (state.saveTimer && state.items[state.currentIndex]) {
+          clearTimeout(state.saveTimer);
+          persistNoteNow(state.items[state.currentIndex]);
+        }
+      });
+
+      // Clear All Confirmation Modal
+      els.clearAllBtn.addEventListener("click", () => {
+        if (state.items.length === 0) return;
+        els.clearCountLabel.textContent = String(state.items.length);
+        els.clearConfirmModal.classList.remove("hidden");
+      });
+      els.cancelClearBtn.addEventListener("click", () => {
+        els.clearConfirmModal.classList.add("hidden");
+      });
+      els.confirmClearBtn.addEventListener("click", executeClearAll);
+
+      // Setup / Cloud Sync Modal
+      els.cloudStatusBtn.addEventListener("click", () => {
+        els.setupModal.classList.remove("hidden");
+      });
+      els.closeSetupBtn.addEventListener("click", () => {
+        els.setupModal.classList.add("hidden");
+      });
+      els.setupForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const url = els.cfgUrlInput.value.trim();
+        const key = els.cfgKeyInput.value.trim();
+        if (url && key) {
+          localStorage.setItem(STORAGE_KEYS.SAVED_SB_URL, url);
+          localStorage.setItem(STORAGE_KEYS.SAVED_SB_KEY, key);
+        }
+        els.setupModal.classList.add("hidden");
+        await initBackendConnection();
+        await loadAllItems(false);
+        subscribeRealtime();
+      });
+      els.useLocalDemoBtn.addEventListener("click", async () => {
+        localStorage.removeItem(STORAGE_KEYS.SAVED_SB_URL);
+        localStorage.removeItem(STORAGE_KEYS.SAVED_SB_KEY);
+        els.cfgUrlInput.value = "";
+        els.cfgKeyInput.value = "";
+        els.setupModal.classList.add("hidden");
+        await initBackendConnection();
+        await loadAllItems(false);
+      });
+      els.lockDeviceNowBtn.addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
+        sessionStorage.removeItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
+        els.setupModal.classList.add("hidden");
+        verifyDevicePasscodeGate();
+      });
+
+      // Keyboard Shortcuts (Disabled safely while typing in textareas/inputs)
+      window.addEventListener("keydown", (e) => {
+        if (!els.pinGateModal.classList.contains("hidden")) return;
+
+        const tag = document.activeElement?.tagName;
+        const isTyping = tag === "TEXTAREA" || tag === "INPUT";
+
+        if (e.key === "Escape") {
+          if (!els.shortcutsModal.classList.contains("hidden")) {
+            els.shortcutsModal.classList.add("hidden");
+            return;
+          }
+          if (!els.deleteSingleModal.classList.contains("hidden")) {
+            state.pendingDeleteItem = null;
+            els.deleteSingleModal.classList.add("hidden");
+            return;
+          }
+          if (!els.clearConfirmModal.classList.contains("hidden")) {
+            els.clearConfirmModal.classList.add("hidden");
+            return;
+          }
+          if (!els.setupModal.classList.contains("hidden")) {
+            els.setupModal.classList.add("hidden");
+            return;
+          }
+          if (isTyping) {
+            document.activeElement.blur();
+            return;
+          }
+          if (state.fsDrawerOpen) {
+            state.fsDrawerOpen = false;
+            els.fsNotesDrawer.classList.add("hidden");
+            return;
+          }
+          if (state.isFullscreen) {
+            exitFullscreenMode();
+            return;
+          }
+        }
+
+        if (isTyping) return;
+
+        // Allow toggling '?' shortcuts modal anytime (even when workspace is empty)
+        if (e.key === "?") {
+          e.preventDefault();
+          els.shortcutsModal.classList.toggle("hidden");
+          return;
+        }
+
+        // Prevent background shortcuts while a confirmation modal is open
+        const anyModalOpen =
+          !els.deleteSingleModal.classList.contains("hidden") ||
+          !els.clearConfirmModal.classList.contains("hidden") ||
+          !els.setupModal.classList.contains("hidden") ||
+          !els.shortcutsModal.classList.contains("hidden");
+        if (anyModalOpen || state.items.length === 0) return;
+
+        if (e.key === "ArrowLeft" && state.viewMode === "single") {
+          e.preventDefault();
+          navigateStep(-1);
+        } else if (e.key === "ArrowRight" && state.viewMode === "single") {
+          e.preventDefault();
+          navigateStep(1);
+        } else if ((e.key === "f" || e.key === "F") && state.viewMode === "single") {
+          e.preventDefault();
+          toggleFullscreenMode();
+        } else if ((e.key === "n" || e.key === "N") && state.isFullscreen) {
+          e.preventDefault();
+          toggleFsNotesDrawer();
+        } else if ((e.key === "g" || e.key === "G") && !state.isFullscreen) {
+          e.preventDefault();
+          els.toggleViewBtn.click();
+        } else if ((e.key === "Delete" || e.key === "Backspace") && state.viewMode === "single") {
+          e.preventDefault();
+          const current = state.items[state.currentIndex];
+          if (current) openDeleteSingleModal(current);
+        }
+      });
+    }
+
+    // ========================================================================
+    // 14. BOOTSTRAP
+    // ========================================================================
+    (async function startApp() {
+      bindEvents();
+      await initBackendConnection();
+      await verifyDevicePasscodeGate();
+      await loadAllItems(true);
+      subscribeRealtime();
+      wakeStageControls();
+    })();
+  </script>
+</body>
+</html>
