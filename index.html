@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KeysReviewer — Image & Video Review Studio</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cstyle%3E.f%7Bstroke:%23e60000%7D.s%7Bfill:%23fff%7D.c%7Bfill:%231e8205%7D@media(prefers-color-scheme:dark)%7B.f%7Bstroke:%23ff4d4d%7D.s%7Bfill:%231e242b%7D.c%7Bfill:%2339d353%7D%7D%3C/style%3E%3Crect class='s' x='28' y='152' width='444' height='256' rx='12'/%3E%3Cline class='f' x1='185' y1='414' x2='85' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Cline class='f' x1='315' y1='414' x2='415' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Crect class='f' x='24' y='148' width='452' height='264' rx='22' fill='none' stroke-width='26'/%3E%3Cpath class='c' d='M74 210c21-22 44-40 59-40 22 0 65 45 94 94C295 148 388 48 484 6 385 112 292 235 226 374c-9 16-24 18-38 2-33-56-72-118-114-166Z'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -496,7 +495,7 @@
           <svg class="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5"/>
           </svg>
-          <span id="gridHintText">Drag thumbnails to rearrange · Click ✓ on cards (or Shift-click) to select &amp; delete</span>
+          <span id="gridHintText">Drag thumbnails to rearrange · Click checkboxes on cards (or Shift-click) to select &amp; delete</span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -866,7 +865,7 @@
      */
     const APP_CONFIG = {
       SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co",
-      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",    
+      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",
       BUCKET_NAME: "review-images",
       FALLBACK_TEAM_PIN: "", // Stored securely in Supabase public.app_settings
       MAX_VIDEO_UPLOAD_BYTES: 5 * 1024 * 1024 // 5 MB cap per manually uploaded MP4 video
@@ -1914,7 +1913,7 @@
       if (hasSelection) {
         els.gridHintText.textContent = `${selCount} of ${totalCount} selected · Click cards to toggle selection or press Del to remove`;
       } else {
-        els.gridHintText.textContent = "Drag thumbnails to rearrange · Click ✓ on cards (or Shift-click) to select & delete";
+        els.gridHintText.textContent = "Drag thumbnails to rearrange · Click checkboxes on cards (or Shift-click) to select & delete";
       }
 
       els.selectAllGridBtn.textContent =
@@ -2255,14 +2254,16 @@
         selectBtn.type = "button";
         selectBtn.title = isSelected ? "Deselect item" : "Select item (Shift-click for range)";
         selectBtn.setAttribute("aria-pressed", String(isSelected));
-        selectBtn.className = `absolute top-2 right-2 z-10 w-7 h-7 rounded-lg flex items-center justify-center border transition cursor-pointer ${
+        selectBtn.className = `absolute top-2 right-2 z-10 w-6 h-6 rounded-md flex items-center justify-center border-2 transition cursor-pointer ${
           isSelected
             ? "bg-sky-500 border-sky-400 text-black opacity-100 shadow-md"
             : anySelected
-            ? "bg-black/75 hover:bg-zinc-900 border-white/30 text-transparent hover:text-zinc-400 opacity-100 backdrop-blur-sm"
-            : "bg-black/75 hover:bg-zinc-900 border-white/25 text-zinc-300 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 backdrop-blur-sm"
+            ? "bg-black/75 hover:bg-zinc-900/90 border-white/50 hover:border-white opacity-100 backdrop-blur-sm"
+            : "bg-black/75 hover:bg-zinc-900/90 border-white/45 hover:border-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 backdrop-blur-sm"
         }`;
-        selectBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>`;
+        selectBtn.innerHTML = isSelected
+          ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>`
+          : "";
         selectBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           toggleThumbnailSelection(index, e.shiftKey);
