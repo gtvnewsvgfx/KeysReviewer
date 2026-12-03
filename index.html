@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KeysReviewer — Image Review Studio</title>
+  <title>KeysReviewer — Image & Video Review Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cstyle%3E.f%7Bstroke:%23e60000%7D.s%7Bfill:%23fff%7D.c%7Bfill:%231e8205%7D@media(prefers-color-scheme:dark)%7B.f%7Bstroke:%23ff4d4d%7D.s%7Bfill:%231e242b%7D.c%7Bfill:%2339d353%7D%7D%3C/style%3E%3Crect class='s' x='28' y='152' width='444' height='256' rx='12'/%3E%3Cline class='f' x1='185' y1='414' x2='85' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Cline class='f' x1='315' y1='414' x2='415' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Crect class='f' x='24' y='148' width='452' height='264' rx='22' fill='none' stroke-width='26'/%3E%3Cpath class='c' d='M74 210c21-22 44-40 59-40 22 0 65 45 94 94C295 148 388 48 484 6 385 112 292 235 226 374c-9 16-24 18-38 2-33-56-72-118-114-166Z'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cstyle%3E.f%7Bstroke:%23e60000%7D.s%7Bfill:%23fff%7D.c%7Bfill:%231e8205%7D@media(prefers-color-scheme:dark)%7B.f%7Bstroke:%23ff4d4d%7D.s%7Bfill:%231e242b%7D.c%7Bfill:%2339d353%7D%7D%3C/style%3E%3Crect class='s' x='28' y='152' width='444' height='256' rx='12'/%3E%3Cline class='f' x1='185' y1='414' x2='85' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Cline class='f' x1='315' y1='414' x2='415' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Crect class='f' x='24' y='148' width='452' height='264' rx='22' fill='none' stroke-width='26'/%3E%3Cpath class='c' d='M74 210c21-22 44-40 59-40 22 0 65 45 94 94C295 148 388 48 484 6 385 112 292 235 226 374c-9 16-24 18-38 2-33-56-72-118-114-166Z'/%3E%3C/svg%3E" />
   <style>
     :root {
       color-scheme: dark;
@@ -82,38 +82,59 @@
 <body class="bg-black text-zinc-200 select-none flex flex-col h-screen w-screen overflow-hidden">
 
   <!-- ===================================================================== -->
-  <!-- NON-BLOCKING TOAST NOTIFICATIONS                                      -->
+  <!-- TOAST NOTIFICATION CONTAINER                                          -->
   <!-- ===================================================================== -->
-  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[120] flex flex-col items-center gap-2 pointer-events-none"></div>
 
   <!-- ===================================================================== -->
-  <!-- BLOCKING UPLOAD PROGRESS MODAL (Prevents Accidental Interruption)     -->
+  <!-- UPLOAD PROGRESS MODAL                                                 -->
   <!-- ===================================================================== -->
-  <div id="uploadModal" class="hidden fixed inset-0 z-[105] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
-    <div class="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
-      <div class="flex items-center gap-3.5 mb-4">
-        <div class="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0">
-          <div class="w-5 h-5 border-2 border-sky-400/30 border-t-sky-400 rounded-full animate-spin"></div>
+  <div id="uploadModal" class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between text-xs mb-2">
+        <span id="uploadModalTitle" class="font-semibold text-white">Uploading media...</span>
+        <span id="uploadModalCount" class="font-mono text-sky-400">0 / 0</span>
+      </div>
+      <p id="uploadModalFilename" class="text-xs text-zinc-400 truncate mb-3">Preparing files...</p>
+      <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-zinc-800">
+        <div id="uploadModalBar" class="h-full bg-sky-400 rounded-full transition-all duration-200" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIDEO VALIDATION WARNING MODAL (MP4 Only & 5 MB Cap for Designers)    -->
+  <!-- ===================================================================== -->
+  <div id="videoFormatModal" class="hidden fixed inset-0 z-[108] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-zinc-950 border border-amber-800/70 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 text-amber-400 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-950/60 border border-amber-800/60 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+          </svg>
         </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-base font-semibold text-white">Uploading Images...</h3>
-            <span id="uploadModalCounter" class="text-xs font-mono bg-zinc-900 text-sky-300 border border-zinc-800 px-2 py-0.5 rounded-md shrink-0">
-              1 / 1
-            </span>
-          </div>
-          <p id="uploadModalFilename" class="text-xs text-zinc-400 truncate mt-0.5">Preparing files...</p>
+        <div>
+          <h3 id="videoModalTitle" class="text-base font-semibold text-white">Video Exceeds 5 MB Upload Cap</h3>
+          <p id="videoModalSubtitle" class="text-xs text-amber-300/90">Upload stopped</p>
         </div>
       </div>
 
-      <!-- Progress Bar -->
-      <div class="w-full h-2 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800/80 mb-3">
-        <div id="uploadModalBar" class="h-full bg-sky-400 rounded-full transition-all duration-200 ease-out" style="width: 0%"></div>
-      </div>
-
-      <p class="text-[11px] text-zinc-500 text-center">
-        Please wait — do not close or refresh this window until the upload finishes.
+      <p id="videoModalMessage" class="text-sm text-zinc-300 leading-relaxed mb-3">
+        Manual video uploads in the browser are capped at <strong class="text-white">5 MB per .mp4 file</strong>. The upload was stopped because the following file(s) exceed the limit:
       </p>
+
+      <ul id="rejectedVideoList" class="max-h-32 overflow-y-auto bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs font-mono text-amber-200 space-y-1 mb-5">
+      </ul>
+
+      <div class="flex items-center justify-end">
+        <button
+          id="closeVideoFormatBtn"
+          type="button"
+          class="px-5 py-2 rounded-xl text-xs font-medium bg-white hover:bg-zinc-200 text-black transition cursor-pointer"
+        >
+          Got It
+        </button>
+      </div>
     </div>
   </div>
 
@@ -171,8 +192,8 @@
       <svg class="w-12 h-12 text-white mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
       </svg>
-      <p class="text-lg font-medium text-white">Drop images to add to review batch</p>
-      <p class="text-xs text-zinc-400 mt-1">New files sort alphabetically and append cleanly to your sequence</p>
+      <p class="text-lg font-medium text-white">Drop images or MP4 videos to add to review batch</p>
+      <p class="text-xs text-zinc-400 mt-1">Videos must be .mp4 (max 5 MB per video) · New files sort alphabetically</p>
     </div>
   </div>
 
@@ -186,7 +207,7 @@
         0 / 0
       </span>
       <span id="headerFilename" class="text-sm font-medium text-zinc-100 truncate select-text" title="">
-        No images loaded
+        No media loaded
       </span>
       <span id="uploadProgressBadge" class="hidden text-xs bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2.5 py-0.5 rounded-full shrink-0 animate-pulse">
         Uploading...
@@ -195,29 +216,29 @@
 
     <!-- Right: Actions -->
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-      <!-- Cloud Connection Status Button -->
+      <!-- Cloud Connection Status & Usage Button -->
       <button
         id="cloudStatusBtn"
         type="button"
-        title="Workspace Sync Status"
+        title="Workspace Sync & Monthly Usage"
         class="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-zinc-800/90 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
       >
         <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
         <span id="cloudStatusText" class="hidden md:inline">Local Demo</span>
       </button>
 
-      <!-- Hidden File Input + Add Images Button -->
-      <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+      <!-- Hidden File Input + Add Media Button -->
+      <input id="fileInput" type="file" accept="image/*,video/*,.mp4,.mov,.avi,.mkv,.webm,.m4v,.wmv" multiple class="hidden" />
       <button
         id="addImagesBtn"
         type="button"
-        title="Add / Upload Images"
+        title="Add Images or MP4 Videos"
         class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer"
       >
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
         </svg>
-        <span class="hidden sm:inline">Add Images</span>
+        <span class="hidden sm:inline">Add Media</span>
       </button>
 
       <!-- Toggle Single View / Thumbnails Grid -->
@@ -255,7 +276,7 @@
       <button
         id="clearAllBtn"
         type="button"
-        title="Clear all images and notes for a new batch"
+        title="Clear all media and notes for a new batch"
         class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/70 text-zinc-400 hover:text-red-300 border border-zinc-800 hover:border-red-900/70 transition cursor-pointer disabled:opacity-35 disabled:pointer-events-none"
         disabled
       >
@@ -294,9 +315,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
           </svg>
         </div>
-        <h2 class="text-base sm:text-lg font-medium text-zinc-100">Drag & drop 16:9 images here</h2>
+        <h2 class="text-base sm:text-lg font-medium text-zinc-100">Drag & drop 16:9 images or MP4 videos here</h2>
         <p class="text-xs sm:text-sm text-zinc-500 mt-1 max-w-md">
-          Drop a single image or an entire batch. Files sort alphabetically and sync notes across your team.
+          Drop images or <span class="text-zinc-300 font-medium">.mp4</span> videos (max <span class="text-zinc-300 font-medium">5 MB</span> per video for manual uploads). Files sort alphabetically and sync notes across your team.
         </p>
         <span class="mt-5 inline-flex items-center gap-2 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 px-4 py-2 rounded-xl transition">
           Browse Files
@@ -304,7 +325,7 @@
       </div>
     </section>
 
-    <!-- 2. SINGLE IMAGE VIEW + NOTES PANEL -->
+    <!-- 2. SINGLE IMAGE / VIDEO VIEW + NOTES PANEL -->
     <section id="singleViewSection" class="hidden flex-1 flex flex-col lg:flex-row overflow-hidden bg-black">
 
       <!-- Pure Black 16:9 Stage Wrapper (Also Target for Fullscreen Mode) -->
@@ -318,6 +339,15 @@
           draggable="false"
           class="max-w-full max-h-full w-auto h-auto object-contain select-none"
         />
+
+        <!-- Main MP4 Video Player -->
+        <video
+          id="stageVideo"
+          controls
+          playsinline
+          preload="metadata"
+          class="hidden max-w-full max-h-full w-auto h-auto object-contain select-none bg-black focus:outline-none"
+        ></video>
 
         <!-- Subtle Loading Spinner -->
         <div id="imageSpinner" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -349,11 +379,11 @@
             <span id="fsNoteBadgeDot" class="hidden w-2 h-2 rounded-full bg-sky-400"></span>
           </button>
 
-          <!-- Delete Current Image Button -->
+          <!-- Delete Current Item Button -->
           <button
             id="deleteCurrentBtn"
             type="button"
-            title="Delete This Image (Del)"
+            title="Delete This Item (Del)"
             class="flex items-center gap-1.5 bg-black/75 hover:bg-red-950/90 backdrop-blur-md text-zinc-300 hover:text-red-200 border border-white/15 hover:border-red-500/40 px-3 py-2 rounded-xl text-xs font-medium shadow-lg transition cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -383,7 +413,7 @@
         <button
           id="prevBtn"
           type="button"
-          title="Previous Image (Left Arrow)"
+          title="Previous Item (Left Arrow)"
           class="stage-overlay-control absolute left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/70 hover:bg-zinc-900/95 backdrop-blur-md border border-white/15 text-zinc-100 flex items-center justify-center shadow-xl transition cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
         >
           <svg class="w-5 h-5 pr-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -395,7 +425,7 @@
         <button
           id="nextBtn"
           type="button"
-          title="Next Image (Right Arrow)"
+          title="Next Item (Right Arrow)"
           class="stage-overlay-control absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/70 hover:bg-zinc-900/95 backdrop-blur-md border border-white/15 text-zinc-100 flex items-center justify-center shadow-xl transition cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
         >
           <svg class="w-5 h-5 pl-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -427,7 +457,7 @@
           <textarea
             id="fsNotesTextarea"
             rows="6"
-            placeholder="Type revision notes for this image..."
+            placeholder="Type revision notes for this item..."
             class="w-full bg-black/80 border border-zinc-800 focus:border-zinc-500 rounded-xl p-3 text-sm text-zinc-100 placeholder:text-zinc-600 resize-y min-h-[120px] max-h-[50vh] focus:outline-none select-text leading-relaxed"
           ></textarea>
         </div>
@@ -461,21 +491,56 @@
 
     <!-- 3. THUMBNAILS GRID VIEW (16:9 Draggable Cards on Pure Black) -->
     <section id="gridViewSection" class="hidden flex-1 overflow-y-auto bg-black p-4 sm:p-6">
-      <div class="max-w-[1800px] mx-auto mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+      <div class="max-w-[1800px] mx-auto mb-4 flex flex-wrap items-center justify-between gap-2.5 text-xs text-zinc-400">
         <div class="flex items-center gap-2">
           <svg class="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5"/>
           </svg>
-          <span>Drag thumbnails to rearrange the review order for everyone</span>
+          <span id="gridHintText">Drag thumbnails to rearrange · Click ✓ on cards (or Shift-click) to select &amp; delete</span>
         </div>
-        <button
-          id="sortAzBtn"
-          type="button"
-          title="Reset thumbnail order alphabetically by filename"
-          class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition cursor-pointer"
-        >
-          Reset Order A–Z
-        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Batch Delete Selected Button (Shown when >= 1 thumbnail is selected) -->
+          <button
+            id="deleteSelectedGridBtn"
+            type="button"
+            class="hidden items-center gap-1.5 px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-medium transition cursor-pointer shadow-sm"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+            </svg>
+            <span>Delete Selected (<span id="deleteSelectedCountLabel">0</span>)</span>
+          </button>
+
+          <!-- Clear Selection Button (Shown when >= 1 thumbnail is selected) -->
+          <button
+            id="clearSelectionGridBtn"
+            type="button"
+            class="hidden px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 transition cursor-pointer"
+          >
+            Clear Selection
+          </button>
+
+          <!-- Select All / Deselect All Toggle -->
+          <button
+            id="selectAllGridBtn"
+            type="button"
+            title="Select or deselect all thumbnails"
+            class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition cursor-pointer"
+          >
+            Select All
+          </button>
+
+          <!-- Reset Order A–Z -->
+          <button
+            id="sortAzBtn"
+            type="button"
+            title="Reset thumbnail order alphabetically by filename"
+            class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition cursor-pointer"
+          >
+            Reset Order A–Z
+          </button>
+        </div>
       </div>
       <div id="thumbnailsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 max-w-[1800px] mx-auto">
         <!-- Populated dynamically -->
@@ -485,7 +550,7 @@
   </main>
 
   <!-- ===================================================================== -->
-  <!-- SINGLE IMAGE DELETE CONFIRMATION MODAL                                -->
+  <!-- SINGLE OR MULTI-ITEM DELETE CONFIRMATION MODAL                        -->
   <!-- ===================================================================== -->
   <div id="deleteSingleModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
@@ -496,13 +561,13 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-semibold text-white">Delete this image?</h3>
+          <h3 id="deleteModalTitle" class="text-base font-semibold text-white">Delete this item?</h3>
           <p id="deleteSingleFilename" class="text-xs text-zinc-400 truncate mt-0.5">filename.png</p>
         </div>
       </div>
 
       <p id="deleteSingleNoteWarning" class="text-sm text-zinc-300 leading-relaxed mb-6">
-        This will remove this image and any attached notes from the shared workspace.
+        This will remove this file and any attached notes from the shared workspace.
       </p>
 
       <div class="flex items-center justify-end gap-2.5">
@@ -518,7 +583,7 @@
           type="button"
           class="px-4 py-2 rounded-xl text-xs font-medium bg-red-600 hover:bg-red-500 text-white transition cursor-pointer"
         >
-          Delete Image
+          Delete Item
         </button>
       </div>
     </div>
@@ -532,7 +597,7 @@
       <div class="flex items-center justify-between mb-4">
         <div>
           <h3 class="text-base font-semibold text-white">Keyboard Shortcuts & Tips</h3>
-          <p class="text-xs text-zinc-400 mt-0.5">Quick controls for faster image reviews</p>
+          <p class="text-xs text-zinc-400 mt-0.5">Quick controls for faster reviews</p>
         </div>
         <button id="closeShortcutsBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -543,11 +608,15 @@
 
       <div class="space-y-2.5 text-xs">
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
-          <span class="text-zinc-300">Previous / Next image</span>
+          <span class="text-zinc-300">Previous / Next item</span>
           <div class="flex items-center gap-1.5">
             <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">←</kbd>
             <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">→</kbd>
           </div>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Play / Pause video (when viewing MP4)</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Space</kbd>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
           <span class="text-zinc-300">Toggle Fullscreen mode</span>
@@ -562,7 +631,7 @@
           <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">G</kbd>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
-          <span class="text-zinc-300">Delete current image</span>
+          <span class="text-zinc-300">Delete current item (or selected thumbnails)</span>
           <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Del</kbd>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
@@ -576,8 +645,9 @@
       </div>
 
       <div class="mt-4 p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed space-y-1">
+        <p>• <strong class="text-zinc-200">Video Cap:</strong> Manual video uploads must be <strong class="text-zinc-200">.mp4</strong> format and under <strong class="text-zinc-200">5 MB</strong> per video.</p>
         <p>• <strong class="text-zinc-200">Reorder Sync:</strong> Dragging thumbnails in Grid View saves the new sequence for every workstation.</p>
-        <p>• <strong class="text-zinc-200">Revision Drop:</strong> Dropping an updated file with the exact same filename replaces the image while keeping its notes and position.</p>
+        <p>• <strong class="text-zinc-200">Revision Drop:</strong> Dropping an updated file with the exact same filename replaces the media while keeping its notes and position.</p>
       </div>
     </div>
   </div>
@@ -600,7 +670,7 @@
       </div>
 
       <p class="text-sm text-zinc-300 leading-relaxed mb-6">
-        This will permanently delete all <strong id="clearCountLabel" class="text-white">0</strong> images and their revision notes for everyone on the team so you can upload a fresh set.
+        This will permanently delete all <strong id="clearCountLabel" class="text-white">0</strong> items and their revision notes for everyone on the team so you can upload a fresh set.
       </p>
 
       <div class="flex items-center justify-end gap-2.5">
@@ -623,14 +693,14 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- SUPABASE CONNECTION & WORKSPACE SYNC STATUS MODAL                     -->
+  <!-- SUPABASE CONNECTION, MONTHLY USAGE & WORKSPACE SYNC MODAL             -->
   <!-- ===================================================================== -->
   <div id="setupModal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <div>
-          <h3 class="text-base font-semibold text-white">Workspace Sync Status</h3>
-          <p class="text-xs text-zinc-400 mt-0.5">Real-time cloud persistence & workstation lock</p>
+          <h3 class="text-base font-semibold text-white">Workspace Sync & Monthly Usage</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Supabase Free Tier quotas & workstation lock</p>
         </div>
         <button id="closeSetupBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -639,15 +709,74 @@
         </button>
       </div>
 
-      <!-- Automatically shown when APP_CONFIG is hardcoded in index.html (hides URL & API Key from UI) -->
+      <!-- Shown when Supabase is connected -->
       <div id="productionStatusSection" class="hidden space-y-4">
-        <div class="p-4 rounded-xl bg-emerald-950/25 border border-emerald-900/50 flex items-start gap-3">
+        <div class="p-3.5 rounded-xl bg-emerald-950/25 border border-emerald-900/50 flex items-start gap-3">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 mt-1 shrink-0"></span>
           <div class="text-xs text-zinc-300 leading-relaxed">
             <p class="font-semibold text-white">KeysReviewer Cloud Sync Active</p>
             <p class="text-zinc-400 mt-0.5">
-              Images, revision notes, and thumbnail order are syncing automatically across all workstations.
+              Images, MP4 videos, revision notes, and thumbnail order sync live across workstations.
             </p>
+          </div>
+        </div>
+
+        <!-- SUPABASE MONTHLY USAGE CARD -->
+        <div class="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-semibold text-zinc-100">Supabase Usage</h4>
+              <p id="usageMonthLabel" class="text-[11px] text-zinc-400">Current billing month (Melbourne)</p>
+            </div>
+            <button
+              id="refreshUsageBtn"
+              type="button"
+              title="Refresh Usage Stats"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800 transition cursor-pointer"
+            >
+              <svg id="refreshUsageIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+              </svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <!-- Meter Bars Container -->
+          <div id="usageMetricsBody" class="space-y-3.5">
+            <!-- 1. Active Bucket Storage (Exact, 1 GB Cap) -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-zinc-300 font-medium">Active Bucket Storage</span>
+                <span id="usageStorageText" class="font-mono text-[11px] text-zinc-300">— / 1.00 GB</span>
+              </div>
+              <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-zinc-800">
+                <div id="usageStorageBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <p id="usageStorageSub" class="text-[11px] text-zinc-500 mt-1">0 active files currently stored (resets nightly at midnight)</p>
+            </div>
+
+            <!-- 2. Estimated Monthly Bandwidth / Egress (5 GB Cap) -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-zinc-300 font-medium">Est. Monthly Bandwidth (Egress)</span>
+                <span id="usageEgressText" class="font-mono text-[11px] text-zinc-300">— / 5.00 GB</span>
+              </div>
+              <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-zinc-800">
+                <div id="usageEgressBar" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <p class="text-[11px] text-zinc-500 mt-1">Tracks image & MP4 loads across workstations this calendar month</p>
+            </div>
+
+            <!-- 3. Cumulative Monthly Uploads Summary -->
+            <div class="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-[11px]">
+              <span class="text-zinc-400">Uploaded this month (Browser + Send To):</span>
+              <span id="usageUploadsSummary" class="font-mono text-zinc-200">—</span>
+            </div>
+          </div>
+
+          <!-- Shown only if Step 6 SQL hasn't been run in Supabase yet -->
+          <div id="usageSqlMissingNotice" class="hidden p-3 rounded-xl bg-amber-950/30 border border-amber-800/50 text-[11px] text-amber-200/90 leading-relaxed">
+            <strong>Enable Usage Meters:</strong> Run the <strong>Step 6 Usage Tracking SQL</strong> in your Supabase SQL Editor once so KeysReviewer can read bucket file sizes and track monthly totals.
           </div>
         </div>
 
@@ -669,10 +798,10 @@
         </div>
       </div>
 
-      <!-- Only shown when APP_CONFIG in index.html is still blank (initial testing) -->
+      <!-- Shown when APP_CONFIG in index.html is blank (Local Demo / Setup Mode) -->
       <div id="setupCredentialsSection">
         <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs text-zinc-300 leading-relaxed mb-4">
-          <strong class="text-white">Setup Mode:</strong> Paste your Supabase URL and Publishable Key into <code class="text-sky-300">APP_CONFIG</code> inside <code class="text-sky-300">index.html</code> to lock in cloud sync and hide this setup form for your team.
+          <strong class="text-white">Setup / Local Demo Mode:</strong> Paste your Supabase URL and Publishable Key into <code class="text-sky-300">APP_CONFIG</code> inside <code class="text-sky-300">index.html</code> to lock in cloud sync, or connect temporarily below.
         </div>
 
         <form id="setupForm" class="space-y-3.5">
@@ -732,58 +861,75 @@
   <script>
     /**
      * ========================================================================
-     * 1. TEAM DEPLOYMENT CONFIGURATION (EDIT BEFORE PUSHING TO GITHUB PAGES)
+     * 1. TEAM DEPLOYMENT CONFIGURATION (READY FOR GITHUB PAGES)
      * ========================================================================
-     * Paste your Supabase Project URL and Publishable/Anon Key below so everyone
-     * visiting your GitHub Pages link connects automatically with zero setup,
-     * and the credential inputs stay hidden in the UI.
      */
     const APP_CONFIG = {
-      SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co",          // e.g. "https://hnyedjjhgmmj...supabase.co"
-      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",     // e.g. "sb_publishable_..."
+      SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co",
+      SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",    
       BUCKET_NAME: "review-images",
-      FALLBACK_TEAM_PIN: ""  // Used in Local Demo or if app_settings row is absent
+      FALLBACK_TEAM_PIN: "", // Stored securely in Supabase public.app_settings
+      MAX_VIDEO_UPLOAD_BYTES: 5 * 1024 * 1024 // 5 MB cap per manually uploaded MP4 video
     };
 
-    // ========================================================================
-    // 2. STATE & STORAGE KEYS
-    // ========================================================================
+    // Supabase Free Tier Monthly Quotas (in bytes)
+    const QUOTAS = {
+      STORAGE_LIMIT_BYTES: 1 * 1024 * 1024 * 1024, // 1.00 GB
+      EGRESS_LIMIT_BYTES: 5 * 1024 * 1024 * 1024   // 5.00 GB
+    };
+
+    // LocalStorage & SessionStorage Keys
     const STORAGE_KEYS = {
-      SAVED_SB_URL: "img_review_sb_url",
-      SAVED_SB_KEY: "img_review_sb_key",
-      DEVICE_AUTH_HASH: "img_review_device_auth_v1",
-      SESSION_LAST_FILE: "img_review_active_filename",
-      SESSION_VIEW_MODE: "img_review_view_mode",
-      SESSION_SIDEBAR_OPEN: "img_review_sidebar_open"
+      UNLOCKED_TOKEN: "keysreviewer_unlocked_v1",
+      CUSTOM_URL: "keysreviewer_custom_supabase_url",
+      CUSTOM_KEY: "keysreviewer_custom_supabase_key",
+      FORCE_LOCAL_DEMO: "keysreviewer_force_local_demo",
+      LAST_ACTIVE_FILENAME: "keysreviewer_last_filename"
     };
 
+    // ========================================================================
+    // 2. APPLICATION STATE & DOM REFERENCES
+    // ========================================================================
     const state = {
       mode: "local", // 'supabase' | 'local'
       supabase: null,
       realtimeChannel: null,
-      items: [], // Ordered by sort_order then filename
+      pollTimer: null,
+      items: [], // { id, filename, storage_path, image_url, notes, sort_order, created_at, updated_at }
       currentIndex: 0,
-      viewMode: sessionStorage.getItem(STORAGE_KEYS.SESSION_VIEW_MODE) || "single",
-      sidebarOpen: sessionStorage.getItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN) !== "false",
-      isFullscreen: false,
+      viewMode: "single", // 'single' | 'grid'
+      sidebarOpen: true,
       fsDrawerOpen: false,
+      isFullscreen: false,
       isUploading: false,
-      saveTimer: null,
+      noteSaveTimer: null,
+      pendingNoteItemId: null,
+      pendingNoteValue: null,
       idleTimer: null,
-      expectedPin: APP_CONFIG.FALLBACK_TEAM_PIN,
-      pendingDeleteItem: null,
-      draggedThumbIndex: null
+      dragCounter: 0,
+      draggedThumbIndex: null,
+      selectedIds: new Set(),
+      lastSelectedThumbIndex: null,
+      pendingDeleteIds: [],
+      loggedMediaViews: new Set(),
+      expectedPin: ""
     };
 
-    // ========================================================================
-    // 3. DOM ELEMENT REFERENCES
-    // ========================================================================
     const els = {
       toastContainer: document.getElementById("toastContainer"),
+
       uploadModal: document.getElementById("uploadModal"),
-      uploadModalCounter: document.getElementById("uploadModalCounter"),
+      uploadModalTitle: document.getElementById("uploadModalTitle"),
+      uploadModalCount: document.getElementById("uploadModalCount"),
       uploadModalFilename: document.getElementById("uploadModalFilename"),
       uploadModalBar: document.getElementById("uploadModalBar"),
+
+      videoFormatModal: document.getElementById("videoFormatModal"),
+      videoModalTitle: document.getElementById("videoModalTitle"),
+      videoModalSubtitle: document.getElementById("videoModalSubtitle"),
+      videoModalMessage: document.getElementById("videoModalMessage"),
+      rejectedVideoList: document.getElementById("rejectedVideoList"),
+      closeVideoFormatBtn: document.getElementById("closeVideoFormatBtn"),
 
       pinGateModal: document.getElementById("pinGateModal"),
       pinForm: document.getElementById("pinForm"),
@@ -792,10 +938,10 @@
       rememberDeviceCheckbox: document.getElementById("rememberDeviceCheckbox"),
 
       dropOverlay: document.getElementById("dropOverlay"),
+
       headerCounter: document.getElementById("headerCounter"),
       headerFilename: document.getElementById("headerFilename"),
       uploadProgressBadge: document.getElementById("uploadProgressBadge"),
-
       cloudStatusBtn: document.getElementById("cloudStatusBtn"),
       cloudStatusDot: document.getElementById("cloudStatusDot"),
       cloudStatusText: document.getElementById("cloudStatusText"),
@@ -816,11 +962,13 @@
       singleViewSection: document.getElementById("singleViewSection"),
       stageWrapper: document.getElementById("stageWrapper"),
       stageImage: document.getElementById("stageImage"),
+      stageVideo: document.getElementById("stageVideo"),
       imageSpinner: document.getElementById("imageSpinner"),
 
       fsFilenameOverlay: document.getElementById("fsFilenameOverlay"),
       fsCounter: document.getElementById("fsCounter"),
       fsFilename: document.getElementById("fsFilename"),
+
       fsNotesToggleBtn: document.getElementById("fsNotesToggleBtn"),
       fsNoteBadgeDot: document.getElementById("fsNoteBadgeDot"),
       deleteCurrentBtn: document.getElementById("deleteCurrentBtn"),
@@ -844,10 +992,16 @@
       notesTextarea: document.getElementById("notesTextarea"),
 
       gridViewSection: document.getElementById("gridViewSection"),
+      gridHintText: document.getElementById("gridHintText"),
+      deleteSelectedGridBtn: document.getElementById("deleteSelectedGridBtn"),
+      deleteSelectedCountLabel: document.getElementById("deleteSelectedCountLabel"),
+      clearSelectionGridBtn: document.getElementById("clearSelectionGridBtn"),
+      selectAllGridBtn: document.getElementById("selectAllGridBtn"),
       sortAzBtn: document.getElementById("sortAzBtn"),
       thumbnailsGrid: document.getElementById("thumbnailsGrid"),
 
       deleteSingleModal: document.getElementById("deleteSingleModal"),
+      deleteModalTitle: document.getElementById("deleteModalTitle"),
       deleteSingleFilename: document.getElementById("deleteSingleFilename"),
       deleteSingleNoteWarning: document.getElementById("deleteSingleNoteWarning"),
       cancelDeleteSingleBtn: document.getElementById("cancelDeleteSingleBtn"),
@@ -864,25 +1018,136 @@
       setupModal: document.getElementById("setupModal"),
       closeSetupBtn: document.getElementById("closeSetupBtn"),
       productionStatusSection: document.getElementById("productionStatusSection"),
-      lockDeviceProdBtn: document.getElementById("lockDeviceProdBtn"),
-      doneStatusBtn: document.getElementById("doneStatusBtn"),
       setupCredentialsSection: document.getElementById("setupCredentialsSection"),
       setupForm: document.getElementById("setupForm"),
       cfgUrlInput: document.getElementById("cfgUrlInput"),
       cfgKeyInput: document.getElementById("cfgKeyInput"),
+      lockDeviceProdBtn: document.getElementById("lockDeviceProdBtn"),
       lockDeviceNowBtn: document.getElementById("lockDeviceNowBtn"),
-      useLocalDemoBtn: document.getElementById("useLocalDemoBtn")
+      doneStatusBtn: document.getElementById("doneStatusBtn"),
+      useLocalDemoBtn: document.getElementById("useLocalDemoBtn"),
+
+      refreshUsageBtn: document.getElementById("refreshUsageBtn"),
+      refreshUsageIcon: document.getElementById("refreshUsageIcon"),
+      usageMonthLabel: document.getElementById("usageMonthLabel"),
+      usageMetricsBody: document.getElementById("usageMetricsBody"),
+      usageStorageText: document.getElementById("usageStorageText"),
+      usageStorageBar: document.getElementById("usageStorageBar"),
+      usageStorageSub: document.getElementById("usageStorageSub"),
+      usageEgressText: document.getElementById("usageEgressText"),
+      usageEgressBar: document.getElementById("usageEgressBar"),
+      usageUploadsSummary: document.getElementById("usageUploadsSummary"),
+      usageSqlMissingNotice: document.getElementById("usageSqlMissingNotice")
     };
 
     // ========================================================================
-    // 4. LOCAL INDEXEDDB FALLBACK (Works immediately before Supabase setup)
+    // 3. UTILITY & MEDIA FORMAT HELPERS
+    // ========================================================================
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+    function formatBytes(bytes) {
+      const b = Number(bytes) || 0;
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+
+    function isVideoItem(itemOrFilename) {
+      const name = typeof itemOrFilename === "string"
+        ? itemOrFilename
+        : (itemOrFilename?.filename || itemOrFilename?.storage_path || itemOrFilename?.image_url || "");
+      return /\.mp4(\?|$)/i.test(name);
+    }
+
+    function isValidMp4File(file) {
+      if (!file) return false;
+      const extIsMp4 = /\.mp4$/i.test(file.name || "");
+      const mimeIsMp4 = !file.type || file.type === "video/mp4" || file.type === "application/mp4";
+      return extIsMp4 && mimeIsMp4;
+    }
+
+    function isUnsupportedVideoFile(file) {
+      if (!file) return false;
+      const name = file.name || "";
+      const type = file.type || "";
+      const looksLikeVideoExt = /\.(mov|avi|mkv|webm|wmv|flv|m4v|mpg|mpeg|3gp|ts|mts)$/i.test(name);
+      const looksLikeVideoMime = type.startsWith("video/") && type !== "video/mp4";
+      return (looksLikeVideoExt || looksLikeVideoMime) && !isValidMp4File(file);
+    }
+
+    function pauseStageVideo() {
+      if (els.stageVideo && !els.stageVideo.paused) {
+        els.stageVideo.pause();
+      }
+    }
+
+    function showVideoValidationModal(rejectedFormatFiles = [], oversizedVideoFiles = []) {
+      if (rejectedFormatFiles.length === 0 && oversizedVideoFiles.length === 0) return;
+
+      els.rejectedVideoList.innerHTML = "";
+
+      if (oversizedVideoFiles.length > 0 && rejectedFormatFiles.length === 0) {
+        els.videoModalTitle.textContent = "Video Exceeds 5 MB Upload Cap";
+        els.videoModalSubtitle.textContent = "Upload stopped — 5 MB maximum per video";
+        els.videoModalMessage.innerHTML =
+          'Manual browser video uploads are capped at <strong class="text-white">5 MB per .mp4 file</strong>. The upload was stopped because the following video(s) exceed 5 MB:';
+      } else if (rejectedFormatFiles.length > 0 && oversizedVideoFiles.length === 0) {
+        els.videoModalTitle.textContent = "MP4 Video Format Required";
+        els.videoModalSubtitle.textContent = "Upload stopped — unsupported video format";
+        els.videoModalMessage.innerHTML =
+          'When uploading videos manually, KeysReviewer only accepts <strong class="text-white">.mp4</strong> files (max <strong class="text-white">5 MB</strong> per video). The upload was stopped for:';
+      } else {
+        els.videoModalTitle.textContent = "Video Upload Stopped";
+        els.videoModalSubtitle.textContent = "Format & 5 MB size cap check failed";
+        els.videoModalMessage.innerHTML =
+          'Manual video uploads must be <strong class="text-white">.mp4</strong> files under <strong class="text-white">5 MB per video</strong>. The upload was stopped due to:';
+      }
+
+      oversizedVideoFiles.forEach((file) => {
+        const li = document.createElement("li");
+        li.className = "truncate";
+        li.textContent = `• ${file.name} (${formatBytes(file.size)} — exceeds 5 MB cap)`;
+        els.rejectedVideoList.appendChild(li);
+      });
+
+      rejectedFormatFiles.forEach((file) => {
+        const li = document.createElement("li");
+        li.className = "truncate";
+        li.textContent = `• ${file.name} (must be .mp4)`;
+        els.rejectedVideoList.appendChild(li);
+      });
+
+      els.videoFormatModal.classList.remove("hidden");
+    }
+
+    function showToast(message, isError = false) {
+      if (!els.toastContainer) return;
+      const toast = document.createElement("div");
+      toast.className = `px-4 py-2 rounded-xl text-xs font-medium shadow-2xl border backdrop-blur-md transition-all duration-200 ${
+        isError
+          ? "bg-red-950/90 text-red-200 border-red-800/80"
+          : "bg-zinc-900/95 text-zinc-100 border-zinc-700/80"
+      }`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    // ========================================================================
+    // 4. LOCAL DEMO INDEXEDDB ENGINE (FOR OFFLINE / LOCAL DEMO TESTING)
     // ========================================================================
     const LocalDB = {
       dbName: "KeysReviewerLocalDB",
       storeName: "review_items",
+      dbPromise: null,
 
       open() {
-        return new Promise((resolve, reject) => {
+        if (this.dbPromise) return this.dbPromise;
+        this.dbPromise = new Promise((resolve, reject) => {
           const req = indexedDB.open(this.dbName, 1);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
@@ -893,248 +1158,324 @@
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
+        return this.dbPromise;
       },
 
       async getAll() {
-        try {
-          const db = await this.open();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, "readonly");
-            const req = tx.objectStore(this.storeName).getAll();
-            req.onsuccess = () => resolve(req.result || []);
-            req.onerror = () => reject(req.error);
-          });
-        } catch (err) {
-          console.error("IndexedDB getAll error:", err);
-          return [];
-        }
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readonly");
+          const req = tx.objectStore(this.storeName).getAll();
+          req.onsuccess = () => {
+            const rows = (req.result || []).map((r) => {
+              if (r.blob && !r.image_url) {
+                r.image_url = URL.createObjectURL(r.blob);
+              }
+              return r;
+            });
+            rows.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || collator.compare(a.filename, b.filename));
+            resolve(rows);
+          };
+          req.onerror = () => reject(req.error);
+        });
       },
 
-      async put(item) {
-        try {
-          const db = await this.open();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, "readwrite");
-            tx.objectStore(this.storeName).put(item);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (err) {
-          console.error("IndexedDB put error:", err);
-        }
+      async put(record) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          const clone = { ...record };
+          // Avoid storing transient blob URL string in IndexedDB; regenerate from blob on load
+          if (clone.blob) {
+            delete clone.image_url;
+          }
+          const req = tx.objectStore(this.storeName).put(clone);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
       },
 
       async delete(id) {
-        try {
-          const db = await this.open();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, "readwrite");
-            tx.objectStore(this.storeName).delete(id);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (err) {
-          console.error("IndexedDB delete error:", err);
-        }
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          const req = tx.objectStore(this.storeName).delete(id);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
       },
 
       async clear() {
-        try {
-          const db = await this.open();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(this.storeName, "readwrite");
-            tx.objectStore(this.storeName).clear();
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (err) {
-          console.error("IndexedDB clear error:", err);
-        }
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          const req = tx.objectStore(this.storeName).clear();
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
       }
     };
 
     // ========================================================================
-    // 5. HELPER UTILITIES
+    // 5. PASSCODE / PIN GATE & WORKSTATION LOCK
     // ========================================================================
-    function showToast(message, isError = false) {
-      const toast = document.createElement("div");
-      toast.className = `px-4 py-2 rounded-xl text-xs font-medium shadow-xl border backdrop-blur-md transition-all duration-200 ${
-        isError
-          ? "bg-red-950/90 border-red-800 text-red-200"
-          : "bg-zinc-900/95 border-zinc-700 text-zinc-100"
-      }`;
-      toast.textContent = message;
-      els.toastContainer.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = "0";
-        setTimeout(() => toast.remove(), 220);
-      }, 3200);
-    }
-
-    function sortItems(list) {
-      return [...list].sort((a, b) => {
-        const orderA = typeof a.sort_order === "number" ? a.sort_order : 0;
-        const orderB = typeof b.sort_order === "number" ? b.sort_order : 0;
-        if (orderA !== orderB) return orderA - orderB;
-        return (a.filename || "").localeCompare(b.filename || "", undefined, {
-          numeric: true,
-          sensitivity: "base"
-        });
-      });
-    }
-
-    function fileToDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function hashPinToken(pin) {
-      let hash = 5381;
-      const str = `kr_v1_${pin}`;
-      for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) + hash) + str.charCodeAt(i);
-      }
-      return String(hash >>> 0);
-    }
-
-    function updateCloudBadge(mode, text) {
-      if (mode === "supabase") {
-        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-emerald-400";
-        els.cloudStatusText.textContent = text || "Supabase Live";
-      } else if (mode === "error") {
-        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-red-400";
-        els.cloudStatusText.textContent = text || "Sync Error";
-      } else {
-        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-amber-400";
-        els.cloudStatusText.textContent = text || "Local Demo";
-      }
-    }
-
-    // ========================================================================
-    // 6. BACKEND INITIALIZATION & PASSCODE GATE
-    // ========================================================================
-    function isHardcodedConfigActive() {
-      return Boolean(APP_CONFIG.SUPABASE_URL.trim() && APP_CONFIG.SUPABASE_ANON_KEY.trim());
-    }
-
-    function getEffectiveCredentials() {
-      const url = (APP_CONFIG.SUPABASE_URL || localStorage.getItem(STORAGE_KEYS.SAVED_SB_URL) || "").trim();
-      const key = (APP_CONFIG.SUPABASE_ANON_KEY || localStorage.getItem(STORAGE_KEYS.SAVED_SB_KEY) || "").trim();
-      return { url, key };
-    }
-
-    async function initBackendConnection() {
-      if (state.realtimeChannel && state.supabase) {
-        state.supabase.removeChannel(state.realtimeChannel);
-        state.realtimeChannel = null;
-      }
-
-      const hardcoded = isHardcodedConfigActive();
-      els.productionStatusSection.classList.toggle("hidden", !hardcoded);
-      els.setupCredentialsSection.classList.toggle("hidden", hardcoded);
-
-      const { url, key } = getEffectiveCredentials();
-      // Never populate hardcoded credentials into DOM input boxes
-      if (hardcoded) {
-        els.cfgUrlInput.value = "";
-        els.cfgKeyInput.value = "";
-      } else {
-        els.cfgUrlInput.value = url;
-        els.cfgKeyInput.value = key;
-      }
-
-      if (url && key && window.supabase) {
-        try {
-          state.supabase = window.supabase.createClient(url, key);
-          state.mode = "supabase";
-
-          // Fetch optional off-source team PIN from app_settings
-          const { data: pinData, error: pinErr } = await state.supabase
-            .from("app_settings")
-            .select("value")
-            .eq("key", "team_pin")
-            .maybeSingle();
-
-          if (!pinErr && pinData && typeof pinData.value === "string") {
-            state.expectedPin = pinData.value;
-          } else {
-            state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
-          }
-
-          updateCloudBadge("supabase", "Supabase Live");
-        } catch (err) {
-          console.error("Supabase initialization error:", err);
-          state.mode = "local";
-          state.supabase = null;
-          state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
-          updateCloudBadge("error", "Local Fallback");
-        }
-      } else {
-        state.mode = "local";
-        state.supabase = null;
-        state.expectedPin = APP_CONFIG.FALLBACK_TEAM_PIN;
-        updateCloudBadge("local", "Local Demo");
-      }
-
-      await verifyDevicePasscodeGate();
-    }
-
-    async function verifyDevicePasscodeGate() {
-      const requiredPin = (state.expectedPin || "").trim();
-      if (!requiredPin) {
-        els.pinGateModal.classList.add("hidden");
-        await loadWorkspaceData();
-        return;
-      }
-
-      const expectedHash = hashPinToken(requiredPin);
-      const savedLocal = localStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
-      const savedSession = sessionStorage.getItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
-
-      if (savedLocal === expectedHash || savedSession === expectedHash) {
-        els.pinGateModal.classList.add("hidden");
-        await loadWorkspaceData();
-      } else {
-        els.pinInput.value = "";
-        els.pinError.classList.add("hidden");
-        els.pinGateModal.classList.remove("hidden");
-        setTimeout(() => els.pinInput.focus(), 60);
-      }
-    }
-
-    // ========================================================================
-    // 7. DATA LOADING & REALTIME SUBSCRIPTIONS
-    // ========================================================================
-    async function loadWorkspaceData() {
-      const lastFilename = sessionStorage.getItem(STORAGE_KEYS.SESSION_LAST_FILE);
+    async function verifyPinGate() {
+      let requiredPin = (APP_CONFIG.FALLBACK_TEAM_PIN || "").trim();
 
       if (state.mode === "supabase" && state.supabase) {
         try {
           const { data, error } = await state.supabase
-            .from("review_items")
-            .select("*");
-
-          if (error) throw error;
-          state.items = sortItems(data || []);
-          subscribeToRealtimeChanges();
-        } catch (err) {
-          console.error("Failed loading Supabase items:", err);
-          showToast(`Database error: ${err.message || "Check SQL setup"}`, true);
-          updateCloudBadge("error", "DB Error");
-          state.items = [];
+            .from("app_settings")
+            .select("value")
+            .eq("key", "team_pin")
+            .maybeSingle();
+          if (!error && data && typeof data.value === "string") {
+            requiredPin = data.value.trim();
+          }
+        } catch (_) {
+          // Ignore if app_settings table is not present
         }
-      } else {
-        const localItems = await LocalDB.getAll();
-        state.items = sortItems(localItems);
       }
 
-      if (lastFilename && state.items.length > 0) {
-        const idx = state.items.findIndex(i => i.filename === lastFilename);
-        state.currentIndex = idx >= 0 ? idx : 0;
+      state.expectedPin = requiredPin;
+      if (!requiredPin) {
+        els.pinGateModal.classList.add("hidden");
+        return;
+      }
+
+      try {
+        const savedToken = localStorage.getItem(STORAGE_KEYS.UNLOCKED_TOKEN);
+        if (savedToken === btoa(`pin:${requiredPin}`)) {
+          els.pinGateModal.classList.add("hidden");
+          return;
+        }
+      } catch (_) {}
+
+      els.pinGateModal.classList.remove("hidden");
+      setTimeout(() => els.pinInput.focus(), 60);
+    }
+
+    function forgetPasscodeOnMachine() {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.UNLOCKED_TOKEN);
+      } catch (_) {}
+      els.setupModal.classList.add("hidden");
+      if (state.expectedPin) {
+        els.pinInput.value = "";
+        els.pinError.classList.add("hidden");
+        els.pinGateModal.classList.remove("hidden");
+        setTimeout(() => els.pinInput.focus(), 60);
+      } else {
+        showToast("Saved passcode cleared on this machine.");
+      }
+    }
+
+    // ========================================================================
+    // 6. SUPABASE CONNECTION, REALTIME SYNC & WEBSOCKET FALLBACK POLLING
+    // ========================================================================
+    function getResolvedCredentials() {
+      try {
+        if (localStorage.getItem(STORAGE_KEYS.FORCE_LOCAL_DEMO) === "1") {
+          return { url: "", key: "", lockedInConfig: false };
+        }
+      } catch (_) {}
+
+      const cfgUrl = (APP_CONFIG.SUPABASE_URL || "").trim();
+      const cfgKey = (APP_CONFIG.SUPABASE_ANON_KEY || "").trim();
+      if (cfgUrl && cfgKey) {
+        return { url: cfgUrl, key: cfgKey, lockedInConfig: true };
+      }
+
+      try {
+        const savedUrl = (localStorage.getItem(STORAGE_KEYS.CUSTOM_URL) || "").trim();
+        const savedKey = (localStorage.getItem(STORAGE_KEYS.CUSTOM_KEY) || "").trim();
+        if (savedUrl && savedKey) {
+          return { url: savedUrl, key: savedKey, lockedInConfig: false };
+        }
+      } catch (_) {}
+
+      return { url: "", key: "", lockedInConfig: false };
+    }
+
+    function updateCloudBadge() {
+      if (state.mode === "supabase") {
+        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        els.cloudStatusText.textContent = "Supabase Live";
+      } else {
+        els.cloudStatusDot.className = "w-2 h-2 rounded-full bg-amber-400";
+        els.cloudStatusText.textContent = "Local Demo";
+      }
+    }
+
+    function cleanupRealtimeAndPolling() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+      if (state.realtimeChannel && state.supabase) {
+        try {
+          state.supabase.removeChannel(state.realtimeChannel);
+        } catch (_) {}
+        state.realtimeChannel = null;
+      }
+    }
+
+    function startFallbackPolling() {
+      if (state.pollTimer) return;
+      state.pollTimer = setInterval(async () => {
+        if (state.mode !== "supabase" || state.isUploading || state.noteSaveTimer) return;
+        try {
+          const { data, error } = await state.supabase
+            .from("review_items")
+            .select("*")
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: true });
+          if (!error && Array.isArray(data)) {
+            syncItemsFromRemoteList(data);
+          }
+        } catch (_) {}
+      }, 5000);
+    }
+
+    function isRestrictedWebSocketEnv() {
+      const host = window.location.hostname || "";
+      return (
+        window.location.protocol === "blob:" ||
+        host.includes("scf.usercontent.goog") ||
+        host.includes("googleusercontent.com")
+      );
+    }
+
+    function subscribeToRealtimeChanges() {
+      cleanupRealtimeAndPolling();
+      if (state.mode !== "supabase" || !state.supabase) return;
+
+      // In sandboxed preview iframes that block wss://, go straight to HTTPS polling
+      if (isRestrictedWebSocketEnv()) {
+        startFallbackPolling();
+        return;
+      }
+
+      try {
+        state.realtimeChannel = state.supabase
+          .channel("keysreviewer-live-items")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "review_items" },
+            (payload) => handleRealtimePayload(payload)
+          )
+          .subscribe((status, err) => {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || err) {
+              startFallbackPolling();
+            }
+          });
+      } catch (_) {
+        startFallbackPolling();
+      }
+    }
+
+    function syncItemsFromRemoteList(remoteRows) {
+      const activeId = state.items[state.currentIndex]?.id || null;
+      const isEditingNotes =
+        document.activeElement === els.notesTextarea ||
+        document.activeElement === els.fsNotesTextarea;
+
+      const prevSignature = JSON.stringify(
+        state.items.map((i) => [i.id, i.storage_path, i.notes, i.sort_order])
+      );
+      const nextSignature = JSON.stringify(
+        remoteRows.map((i) => [i.id, i.storage_path, i.notes, i.sort_order])
+      );
+      if (prevSignature === nextSignature) return;
+
+      state.items = remoteRows.map((row) => {
+        if (isEditingNotes && row.id === activeId) {
+          return { ...row, notes: els.notesTextarea.value };
+        }
+        return row;
+      });
+
+      if (state.items.length === 0) {
+        state.currentIndex = 0;
+      } else if (activeId) {
+        const newIdx = state.items.findIndex((x) => x.id === activeId);
+        state.currentIndex = newIdx !== -1 ? newIdx : Math.min(state.currentIndex, state.items.length - 1);
+      } else {
+        state.currentIndex = 0;
+      }
+
+      renderWorkspace({ preserveActiveNoteInput: isEditingNotes });
+    }
+
+    function handleRealtimePayload(payload) {
+      if (!payload) return;
+      const { eventType, new: newRow, old: oldRow } = payload;
+      const activeItem = state.items[state.currentIndex] || null;
+      const activeId = activeItem ? activeItem.id : null;
+      const isEditingNotes =
+        document.activeElement === els.notesTextarea ||
+        document.activeElement === els.fsNotesTextarea;
+
+      if (eventType === "INSERT" && newRow) {
+        const existsIdx = state.items.findIndex((i) => i.id === newRow.id);
+        if (existsIdx === -1) {
+          state.items.push(newRow);
+        } else {
+          state.items[existsIdx] = newRow;
+        }
+      } else if (eventType === "UPDATE" && newRow) {
+        const idx = state.items.findIndex((i) => i.id === newRow.id);
+        if (idx !== -1) {
+          const keepLocalNote = isEditingNotes && newRow.id === activeId;
+          state.items[idx] = {
+            ...state.items[idx],
+            ...newRow,
+            notes: keepLocalNote ? els.notesTextarea.value : newRow.notes
+          };
+        }
+      } else if (eventType === "DELETE" && oldRow) {
+        state.items = state.items.filter((i) => i.id !== oldRow.id);
+      }
+
+      state.items.sort(
+        (a, b) =>
+          (a.sort_order ?? 0) - (b.sort_order ?? 0) ||
+          new Date(a.created_at || 0) - new Date(b.created_at || 0)
+      );
+
+      if (state.items.length === 0) {
+        state.currentIndex = 0;
+      } else if (activeId) {
+        const updatedIdx = state.items.findIndex((i) => i.id === activeId);
+        state.currentIndex =
+          updatedIdx !== -1 ? updatedIdx : Math.min(state.currentIndex, state.items.length - 1);
+      }
+
+      renderWorkspace({ preserveActiveNoteInput: isEditingNotes });
+    }
+
+    async function loadWorkspaceItems() {
+      let rememberedFilename = "";
+      try {
+        rememberedFilename = sessionStorage.getItem(STORAGE_KEYS.LAST_ACTIVE_FILENAME) || "";
+      } catch (_) {}
+
+      if (state.mode === "supabase" && state.supabase) {
+        const { data, error } = await state.supabase
+          .from("review_items")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true });
+
+        if (error) throw error;
+        state.items = data || [];
+      } else {
+        state.items = await LocalDB.getAll();
+      }
+
+      if (state.items.length > 0 && rememberedFilename) {
+        const idx = state.items.findIndex((i) => i.filename === rememberedFilename);
+        state.currentIndex = idx !== -1 ? idx : 0;
       } else {
         state.currentIndex = 0;
       }
@@ -1142,145 +1483,212 @@
       renderWorkspace();
     }
 
-    function subscribeToRealtimeChanges() {
-      if (!state.supabase) return;
-      if (state.realtimeChannel) {
-        state.supabase.removeChannel(state.realtimeChannel);
+    async function connectBackend() {
+      cleanupRealtimeAndPolling();
+      const { url, key } = getResolvedCredentials();
+
+      if (url && key && window.supabase && typeof window.supabase.createClient === "function") {
+        try {
+          state.supabase = window.supabase.createClient(url, key, {
+            auth: { persistSession: false }
+          });
+          // Quick probe to verify table reachability
+          const { error } = await state.supabase
+            .from("review_items")
+            .select("id")
+            .limit(1);
+          if (error) throw error;
+
+          state.mode = "supabase";
+          updateCloudBadge();
+          await verifyPinGate();
+          await loadWorkspaceItems();
+          subscribeToRealtimeChanges();
+          return;
+        } catch (err) {
+          console.warn("Falling back to Local Demo mode:", err);
+          showToast("Could not reach Supabase — switched to Local Demo.", true);
+        }
       }
 
-      state.realtimeChannel = state.supabase
-        .channel("keys_reviewer_live_sync")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "review_items" },
-          (payload) => {
-            const activeItem = state.items[state.currentIndex];
-            const activeId = activeItem?.id;
-
-            if (payload.eventType === "INSERT") {
-              const incoming = payload.new;
-              const exists = state.items.some(i => i.id === incoming.id);
-              if (!exists) {
-                state.items = sortItems([...state.items, incoming]);
-              }
-            } else if (payload.eventType === "UPDATE") {
-              const updated = payload.new;
-              state.items = sortItems(
-                state.items.map(i => (i.id === updated.id ? updated : i))
-              );
-
-              // Update visible textareas only if user isn't actively typing in them
-              if (activeId && updated.id === activeId) {
-                const isTypingNormal = document.activeElement === els.notesTextarea;
-                const isTypingFs = document.activeElement === els.fsNotesTextarea;
-                if (!isTypingNormal) els.notesTextarea.value = updated.notes || "";
-                if (!isTypingFs) els.fsNotesTextarea.value = updated.notes || "";
-                els.fsNoteBadgeDot.classList.toggle("hidden", !(updated.notes && updated.notes.trim()));
-              }
-            } else if (payload.eventType === "DELETE") {
-              const removedId = payload.old?.id;
-              state.items = state.items.filter(i => i.id !== removedId);
-            }
-
-            // Preserve active image position if it still exists
-            if (activeId && state.items.length > 0) {
-              const nextIdx = state.items.findIndex(i => i.id === activeId);
-              if (nextIdx >= 0) {
-                state.currentIndex = nextIdx;
-              } else {
-                state.currentIndex = Math.min(state.currentIndex, state.items.length - 1);
-              }
-            } else {
-              state.currentIndex = 0;
-            }
-
-            if (!state.isUploading) {
-              renderWorkspace(true);
-            }
-          }
-        )
-        .subscribe();
+      state.mode = "local";
+      state.supabase = null;
+      updateCloudBadge();
+      await verifyPinGate();
+      await loadWorkspaceItems();
     }
 
     // ========================================================================
-    // 8. IMAGE UPLOADING (Blocking Modal + Alphabetical Batch Append)
+    // 7. SUPABASE MONTHLY USAGE TRACKING & METERS
+    // ========================================================================
+    async function recordMediaViewInSupabase(item) {
+      if (state.mode !== "supabase" || !state.supabase || !item || !item.storage_path) return;
+      const viewKey = `${item.id}:${item.storage_path}`;
+      if (state.loggedMediaViews.has(viewKey)) return;
+      state.loggedMediaViews.add(viewKey);
+
+      try {
+        await state.supabase.rpc("record_media_view", {
+          p_storage_path: item.storage_path
+        });
+      } catch (_) {
+        // Silently ignore if Step 6 SQL hasn't been installed yet
+      }
+    }
+
+    function applyMeterColor(barEl, pct, defaultClass) {
+      barEl.classList.remove("bg-emerald-400", "bg-sky-400", "bg-amber-400", "bg-red-500");
+      if (pct >= 90) {
+        barEl.classList.add("bg-red-500");
+      } else if (pct >= 75) {
+        barEl.classList.add("bg-amber-400");
+      } else {
+        barEl.classList.add(defaultClass);
+      }
+    }
+
+    async function refreshSupabaseUsageMeters() {
+      if (state.mode !== "supabase" || !state.supabase) return;
+
+      els.refreshUsageIcon.classList.add("animate-spin");
+      try {
+        const { data, error } = await state.supabase.rpc("get_workspace_usage");
+        if (error || !data) {
+          els.usageSqlMissingNotice.classList.remove("hidden");
+          return;
+        }
+
+        els.usageSqlMissingNotice.classList.add("hidden");
+
+        const activeBytes = Number(data.active_storage_bytes) || 0;
+        const activeCount = Number(data.active_file_count) || 0;
+        const egressBytes = Number(data.monthly_egress_bytes) || 0;
+        const upBytes = Number(data.monthly_uploaded_bytes) || 0;
+        const upCount = Number(data.monthly_upload_count) || 0;
+
+        if (data.month_label) {
+          els.usageMonthLabel.textContent = `${data.month_label} (Australia/Melbourne)`;
+        }
+
+        const storagePct = Math.min(100, (activeBytes / QUOTAS.STORAGE_LIMIT_BYTES) * 100);
+        els.usageStorageText.textContent = `${formatBytes(activeBytes)} / 1.00 GB (${storagePct.toFixed(1)}%)`;
+        els.usageStorageBar.style.width = `${Math.max(storagePct, activeBytes > 0 ? 1.5 : 0)}%`;
+        applyMeterColor(els.usageStorageBar, storagePct, "bg-emerald-400");
+        els.usageStorageSub.textContent = `${activeCount} active file${activeCount === 1 ? "" : "s"} currently in bucket (resets nightly at midnight)`;
+
+        const egressPct = Math.min(100, (egressBytes / QUOTAS.EGRESS_LIMIT_BYTES) * 100);
+        els.usageEgressText.textContent = `~${formatBytes(egressBytes)} / 5.00 GB (${egressPct.toFixed(1)}%)`;
+        els.usageEgressBar.style.width = `${Math.max(egressPct, egressBytes > 0 ? 1.5 : 0)}%`;
+        applyMeterColor(els.usageEgressBar, egressPct, "bg-sky-400");
+
+        els.usageUploadsSummary.textContent = `${formatBytes(upBytes)} (${upCount} file${upCount === 1 ? "" : "s"})`;
+      } catch (_) {
+        els.usageSqlMissingNotice.classList.remove("hidden");
+      } finally {
+        els.refreshUsageIcon.classList.remove("animate-spin");
+      }
+    }
+
+    function openSetupModal() {
+      const { url, lockedInConfig } = getResolvedCredentials();
+      if (state.mode === "supabase") {
+        els.productionStatusSection.classList.remove("hidden");
+        els.setupCredentialsSection.classList.toggle("hidden", lockedInConfig);
+        refreshSupabaseUsageMeters();
+      } else {
+        els.productionStatusSection.classList.add("hidden");
+        els.setupCredentialsSection.classList.remove("hidden");
+        els.cfgUrlInput.value = url || "";
+        els.cfgKeyInput.value = "";
+      }
+      els.setupModal.classList.remove("hidden");
+    }
+
+    // ========================================================================
+    // 8. MEDIA UPLOADING (Images + MP4 Only & 5 MB Video Cap + Progress Modal)
     // ========================================================================
     async function handleFilesUpload(fileList) {
       if (state.isUploading) return;
-      const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
-      if (files.length === 0) return;
+      const rawFiles = Array.from(fileList || []);
+      if (rawFiles.length === 0) return;
 
-      // Flush any unsaved note before modifying batch
+      const maxVideoBytes = APP_CONFIG.MAX_VIDEO_UPLOAD_BYTES || 5 * 1024 * 1024;
+
+      // Check for non-MP4 videos or MP4 videos exceeding the 5 MB manual upload cap
+      const rejectedVideos = rawFiles.filter((f) => isUnsupportedVideoFile(f));
+      const oversizedVideos = rawFiles.filter(
+        (f) => isValidMp4File(f) && f.size > maxVideoBytes
+      );
+
+      // Immediately stop the upload if any video violates format or the 5 MB cap
+      if (rejectedVideos.length > 0 || oversizedVideos.length > 0) {
+        showVideoValidationModal(rejectedVideos, oversizedVideos);
+        return;
+      }
+
+      const files = rawFiles.filter(
+        (f) => (f.type && f.type.startsWith("image/")) || isValidMp4File(f)
+      );
+
+      if (files.length === 0) {
+        showToast("Please drop valid image files or .mp4 videos (under 5 MB).", true);
+        return;
+      }
+
       await flushPendingNoteSave();
 
-      const wasEmpty = state.items.length === 0;
-      const previousFilename = state.items[state.currentIndex]?.filename;
+      // Sort incoming batch alphabetically so multi-file drops land in neat A-Z order
+      files.sort((a, b) => collator.compare(a.name, b.name));
 
-      // Sort incoming files alphabetically
-      files.sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-      );
-      const firstUploadedFilename = files[0].name;
-
-      // Open blocking upload progress modal
       state.isUploading = true;
       els.uploadProgressBadge.classList.remove("hidden");
-      els.uploadModalCounter.textContent = `0 / ${files.length}`;
-      els.uploadModalFilename.textContent = "Starting upload...";
-      els.uploadModalBar.style.width = "4%";
       els.uploadModal.classList.remove("hidden");
 
-      let uploadedCount = 0;
-      let nextSortOrder =
-        state.items.reduce(
-          (max, item, idx) => Math.max(max, typeof item.sort_order === "number" ? item.sort_order : idx),
-          -1
-        ) + 1;
+      let maxSortOrder = state.items.reduce(
+        (max, it) => Math.max(max, Number(it.sort_order) || 0),
+        -1
+      );
+      let firstUploadedId = null;
 
       try {
-        for (const file of files) {
-          uploadedCount++;
-          const progressText = `${uploadedCount} / ${files.length}`;
-          els.uploadProgressBadge.textContent = `Uploading ${progressText}...`;
-          els.uploadModalCounter.textContent = progressText;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const pct = Math.round((i / files.length) * 100);
+          els.uploadModalTitle.textContent = "Uploading media...";
+          els.uploadModalCount.textContent = `${i + 1} / ${files.length}`;
           els.uploadModalFilename.textContent = file.name;
-          els.uploadModalBar.style.width = `${Math.max(
-            6,
-            Math.round(((uploadedCount - 0.5) / files.length) * 100)
-          )}%`;
+          els.uploadModalBar.style.width = `${pct}%`;
 
-          // Replace image while keeping notes & sort_order if exact filename matches
           const existingItem = state.items.find(
-            i => i.filename.toLowerCase() === file.name.toLowerCase()
+            (item) => item.filename.toLowerCase() === file.name.toLowerCase()
           );
 
           if (state.mode === "supabase" && state.supabase) {
             const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
             const storagePath = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName}`;
+            const contentType = isValidMp4File(file) ? "video/mp4" : (file.type || "image/jpeg");
 
-            const { error: uploadErr } = await state.supabase.storage
+            const { error: upErr } = await state.supabase.storage
               .from(APP_CONFIG.BUCKET_NAME)
-              .upload(storagePath, file, { cacheControl: "3600", upsert: false });
+              .upload(storagePath, file, { contentType, upsert: false });
 
-            if (uploadErr) {
-              console.error("Storage upload error:", uploadErr);
-              showToast(`Upload failed for ${file.name}: ${uploadErr.message}`, true);
-              continue;
-            }
+            if (upErr) throw upErr;
 
-            const { data: publicUrlData } = state.supabase.storage
+            const { data: pubData } = state.supabase.storage
               .from(APP_CONFIG.BUCKET_NAME)
               .getPublicUrl(storagePath);
-
-            const publicUrl = publicUrlData.publicUrl;
+            const publicUrl = pubData.publicUrl;
 
             if (existingItem) {
+              // Remove old storage object quietly
               if (existingItem.storage_path) {
                 await state.supabase.storage
                   .from(APP_CONFIG.BUCKET_NAME)
-                  .remove([existingItem.storage_path]);
+                  .remove([existingItem.storage_path])
+                  .catch(() => {});
               }
-              const { data: updatedRow } = await state.supabase
+
+              const { data: updatedRow, error: dbErr } = await state.supabase
                 .from("review_items")
                 .update({
                   filename: file.name,
@@ -1292,215 +1700,370 @@
                 .select()
                 .single();
 
-              if (updatedRow) {
-                state.items = state.items.map(i => (i.id === existingItem.id ? updatedRow : i));
-              }
+              if (dbErr) throw dbErr;
+              const idx = state.items.findIndex((x) => x.id === existingItem.id);
+              if (idx !== -1 && updatedRow) state.items[idx] = updatedRow;
+              if (!firstUploadedId) firstUploadedId = existingItem.id;
             } else {
-              const assignedOrder = nextSortOrder++;
-              let { data: insertedRow, error: insertErr } = await state.supabase
+              maxSortOrder += 1;
+              const { data: insertedRow, error: dbErr } = await state.supabase
                 .from("review_items")
                 .insert({
                   filename: file.name,
                   storage_path: storagePath,
                   image_url: publicUrl,
                   notes: "",
-                  sort_order: assignedOrder
+                  sort_order: maxSortOrder
                 })
                 .select()
                 .single();
 
-              // Safe fallback if older schema lacked sort_order
-              if (insertErr && String(insertErr.message || "").includes("sort_order")) {
-                const fallbackRes = await state.supabase
-                  .from("review_items")
-                  .insert({
-                    filename: file.name,
-                    storage_path: storagePath,
-                    image_url: publicUrl,
-                    notes: ""
-                  })
-                  .select()
-                  .single();
-                insertedRow = fallbackRes.data;
-                insertErr = fallbackRes.error;
-              }
-
-              if (!insertErr && insertedRow) {
-                const alreadyAdded = state.items.some(i => i.id === insertedRow.id);
-                if (!alreadyAdded) {
+              if (dbErr) throw dbErr;
+              if (insertedRow) {
+                const alreadyAddedByRealtime = state.items.some((x) => x.id === insertedRow.id);
+                if (!alreadyAddedByRealtime) {
                   state.items.push(insertedRow);
                 }
-              } else if (insertErr) {
-                showToast(`DB insert failed for ${file.name}`, true);
+                if (!firstUploadedId) firstUploadedId = insertedRow.id;
               }
             }
           } else {
-            // Local Demo Mode (IndexedDB)
-            const dataUrl = await fileToDataUrl(file);
+            // Local Demo (IndexedDB)
+            const nowIso = new Date().toISOString();
+            const blobUrl = URL.createObjectURL(file);
+
             if (existingItem) {
-              const updated = {
+              if (existingItem.image_url && existingItem.image_url.startsWith("blob:")) {
+                URL.revokeObjectURL(existingItem.image_url);
+              }
+              const updatedRecord = {
                 ...existingItem,
                 filename: file.name,
-                image_url: dataUrl,
-                updated_at: new Date().toISOString()
+                image_url: blobUrl,
+                blob: file,
+                updated_at: nowIso
               };
-              await LocalDB.put(updated);
-              state.items = state.items.map(i => (i.id === existingItem.id ? updated : i));
+              await LocalDB.put(updatedRecord);
+              const idx = state.items.findIndex((x) => x.id === existingItem.id);
+              if (idx !== -1) state.items[idx] = updatedRecord;
+              if (!firstUploadedId) firstUploadedId = existingItem.id;
             } else {
-              const newItem = {
-                id: crypto.randomUUID(),
+              maxSortOrder += 1;
+              const newId = crypto.randomUUID ? crypto.randomUUID() : `local_${Date.now()}_${i}`;
+              const newRecord = {
+                id: newId,
                 filename: file.name,
-                storage_path: "",
-                image_url: dataUrl,
+                storage_path: file.name,
+                image_url: blobUrl,
+                blob: file,
                 notes: "",
-                sort_order: nextSortOrder++,
-                updated_at: new Date().toISOString()
+                sort_order: maxSortOrder,
+                created_at: nowIso,
+                updated_at: nowIso
               };
-              await LocalDB.put(newItem);
-              state.items.push(newItem);
+              await LocalDB.put(newRecord);
+              state.items.push(newRecord);
+              if (!firstUploadedId) firstUploadedId = newId;
             }
           }
-
-          els.uploadModalBar.style.width = `${Math.round((uploadedCount / files.length) * 100)}%`;
         }
 
-        state.items = sortItems(state.items);
+        els.uploadModalBar.style.width = "100%";
 
-        const targetFilename = wasEmpty
-          ? firstUploadedFilename
-          : previousFilename || firstUploadedFilename;
-        const targetIdx = state.items.findIndex(i => i.filename === targetFilename);
-        state.currentIndex = targetIdx >= 0 ? targetIdx : 0;
+        if (firstUploadedId) {
+          const jumpIdx = state.items.findIndex((x) => x.id === firstUploadedId);
+          if (jumpIdx !== -1) state.currentIndex = jumpIdx;
+        }
 
         renderWorkspace();
         showToast(
-          files.length === 1 ? "Uploaded 1 image" : `Uploaded ${files.length} images`
+          files.length === 1
+            ? `Uploaded ${files[0].name}`
+            : `Uploaded ${files.length} files`
         );
+      } catch (err) {
+        console.error("Upload error:", err);
+        showToast(`Upload failed: ${err.message || "Unknown error"}`, true);
       } finally {
         state.isUploading = false;
         els.uploadProgressBadge.classList.add("hidden");
         els.uploadModal.classList.add("hidden");
         els.uploadModalBar.style.width = "0%";
+        els.fileInput.value = "";
       }
     }
 
     // ========================================================================
-    // 9. PERSISTENT THUMBNAIL REORDERING, SINGLE DELETE & CLEAR ALL
+    // 9. NOTES AUTO-SAVE, REORDERING, DELETION & CLEAR ALL
     // ========================================================================
+    function setNoteSaveLabels(text) {
+      els.saveStatusLabel.textContent = text;
+      els.fsSaveIndicator.textContent = text === "Saved" ? "All changes saved" : text;
+    }
+
+    function scheduleNoteSave(newText) {
+      const currentItem = state.items[state.currentIndex];
+      if (!currentItem) return;
+
+      currentItem.notes = newText;
+      state.pendingNoteItemId = currentItem.id;
+      state.pendingNoteValue = newText;
+      updateFullscreenNoteBadge(currentItem);
+      setNoteSaveLabels("Saving...");
+
+      if (state.noteSaveTimer) clearTimeout(state.noteSaveTimer);
+      state.noteSaveTimer = setTimeout(() => {
+        flushPendingNoteSave();
+      }, 450);
+    }
+
+    async function flushPendingNoteSave() {
+      if (state.noteSaveTimer) {
+        clearTimeout(state.noteSaveTimer);
+        state.noteSaveTimer = null;
+      }
+      const itemId = state.pendingNoteItemId;
+      const noteVal = state.pendingNoteValue;
+      if (!itemId || noteVal === null) return;
+
+      state.pendingNoteItemId = null;
+      state.pendingNoteValue = null;
+
+      try {
+        if (state.mode === "supabase" && state.supabase) {
+          const { error } = await state.supabase
+            .from("review_items")
+            .update({ notes: noteVal, updated_at: new Date().toISOString() })
+            .eq("id", itemId);
+          if (error) throw error;
+        } else {
+          const target = state.items.find((x) => x.id === itemId);
+          if (target) {
+            await LocalDB.put({ ...target, notes: noteVal, updated_at: new Date().toISOString() });
+          }
+        }
+        setNoteSaveLabels("Saved");
+        if (state.viewMode === "grid") renderGrid();
+      } catch (err) {
+        console.error("Failed to save note:", err);
+        setNoteSaveLabels("Save error");
+      }
+    }
+
     async function persistCurrentItemOrder() {
-      const updates = state.items.map((item, idx) => {
-        item.sort_order = idx;
-        return item;
+      state.items.forEach((item, index) => {
+        item.sort_order = index;
       });
 
-      if (state.mode === "supabase" && state.supabase) {
-        try {
+      renderWorkspace();
+
+      try {
+        if (state.mode === "supabase" && state.supabase) {
           await Promise.all(
-            updates.map(item =>
+            state.items.map((item) =>
               state.supabase
                 .from("review_items")
-                .update({
-                  sort_order: item.sort_order,
-                  updated_at: new Date().toISOString()
-                })
+                .update({ sort_order: item.sort_order })
                 .eq("id", item.id)
             )
           );
-        } catch (err) {
-          console.error("Order sync error:", err);
-          showToast("Failed to save new thumbnail order", true);
+        } else {
+          for (const item of state.items) {
+            await LocalDB.put(item);
+          }
         }
-      } else {
-        for (const item of updates) {
-          await LocalDB.put(item);
-        }
+      } catch (err) {
+        console.error("Order sync failed:", err);
+        showToast("Could not sync new thumbnail order.", true);
       }
     }
 
     async function resetOrderAlphabetically() {
       if (state.items.length < 2) return;
-      const activeId = state.items[state.currentIndex]?.id;
-
-      state.items = [...state.items].sort((a, b) =>
-        (a.filename || "").localeCompare(b.filename || "", undefined, {
-          numeric: true,
-          sensitivity: "base"
-        })
-      );
-
-      await persistCurrentItemOrder();
-
-      if (activeId) {
-        const nextIdx = state.items.findIndex(i => i.id === activeId);
-        state.currentIndex = nextIdx >= 0 ? nextIdx : 0;
+      const currentId = state.items[state.currentIndex]?.id;
+      state.items.sort((a, b) => collator.compare(a.filename, b.filename));
+      if (currentId) {
+        const idx = state.items.findIndex((i) => i.id === currentId);
+        if (idx !== -1) state.currentIndex = idx;
       }
-
-      renderWorkspace();
-      showToast("Order reset alphabetically (A–Z)");
+      await persistCurrentItemOrder();
+      showToast("Order reset A–Z");
     }
 
-    function promptDeleteItem(item) {
-      if (!item) return;
-      state.pendingDeleteItem = item;
-      els.deleteSingleFilename.textContent = item.filename;
-      const hasNotes = Boolean(item.notes && item.notes.trim());
-      els.deleteSingleNoteWarning.textContent = hasNotes
-        ? "Warning: This image has producer revision notes attached. Deleting it will permanently remove both the image and its notes for everyone."
-        : "This will permanently remove this image from the shared review batch.";
+    function pruneSelectedIds() {
+      if (state.selectedIds.size === 0) return;
+      const validIds = new Set(state.items.map((i) => i.id));
+      for (const id of Array.from(state.selectedIds)) {
+        if (!validIds.has(id)) {
+          state.selectedIds.delete(id);
+        }
+      }
+    }
+
+    function updateGridSelectionBar() {
+      pruneSelectedIds();
+      const selCount = state.selectedIds.size;
+      const totalCount = state.items.length;
+      const hasSelection = selCount > 0;
+
+      els.deleteSelectedCountLabel.textContent = String(selCount);
+      els.deleteSelectedGridBtn.classList.toggle("hidden", !hasSelection);
+      els.deleteSelectedGridBtn.classList.toggle("inline-flex", hasSelection);
+      els.clearSelectionGridBtn.classList.toggle("hidden", !hasSelection);
+
+      if (hasSelection) {
+        els.gridHintText.textContent = `${selCount} of ${totalCount} selected · Click cards to toggle selection or press Del to remove`;
+      } else {
+        els.gridHintText.textContent = "Drag thumbnails to rearrange · Click ✓ on cards (or Shift-click) to select & delete";
+      }
+
+      els.selectAllGridBtn.textContent =
+        totalCount > 0 && selCount === totalCount ? "Deselect All" : "Select All";
+    }
+
+    function toggleThumbnailSelection(index, shiftKey = false) {
+      const targetItem = state.items[index];
+      if (!targetItem) return;
+
+      const shouldSelect = !state.selectedIds.has(targetItem.id);
+
+      if (shiftKey && state.lastSelectedThumbIndex !== null && state.items[state.lastSelectedThumbIndex]) {
+        const start = Math.min(state.lastSelectedThumbIndex, index);
+        const end = Math.max(state.lastSelectedThumbIndex, index);
+        for (let i = start; i <= end; i++) {
+          const item = state.items[i];
+          if (!item) continue;
+          if (shouldSelect) {
+            state.selectedIds.add(item.id);
+          } else {
+            state.selectedIds.delete(item.id);
+          }
+        }
+      } else {
+        if (shouldSelect) {
+          state.selectedIds.add(targetItem.id);
+        } else {
+          state.selectedIds.delete(targetItem.id);
+        }
+      }
+
+      state.lastSelectedThumbIndex = index;
+      renderGrid();
+    }
+
+    function promptDeleteItems(idsArray) {
+      const targetItems = state.items.filter((i) => idsArray.includes(i.id));
+      if (targetItems.length === 0) return;
+
+      state.pendingDeleteIds = targetItems.map((i) => i.id);
+      const count = targetItems.length;
+      const notesCount = targetItems.filter((i) => i.notes && i.notes.trim().length > 0).length;
+
+      if (count === 1) {
+        const item = targetItems[0];
+        els.deleteModalTitle.textContent = "Delete this item?";
+        els.deleteSingleFilename.textContent = item.filename;
+        els.deleteSingleNoteWarning.textContent = notesCount > 0
+          ? "This item has revision notes attached. Deleting it will remove both the media and its notes for everyone."
+          : "This will remove this file from the shared workspace for everyone.";
+        els.confirmDeleteSingleBtn.textContent = "Delete Item";
+      } else {
+        els.deleteModalTitle.textContent = `Delete ${count} selected items?`;
+        els.deleteSingleFilename.textContent = `${targetItems[0].filename} and ${count - 1} more`;
+        els.deleteSingleNoteWarning.textContent = notesCount > 0
+          ? `${notesCount} of the ${count} selected items have revision notes attached. Deleting them will permanently remove their media and notes for everyone.`
+          : `This will permanently remove all ${count} selected files from the shared workspace for everyone.`;
+        els.confirmDeleteSingleBtn.textContent = `Delete ${count} Items`;
+      }
+
       els.deleteSingleModal.classList.remove("hidden");
     }
 
-    async function executeDeleteSingleItem() {
-      const target = state.pendingDeleteItem;
-      if (!target) return;
+    function promptDeleteCurrentItem() {
+      const item = state.items[state.currentIndex];
+      if (!item) return;
+      promptDeleteItems([item.id]);
+    }
+
+    async function confirmDeleteItems() {
+      const idsToDelete = [...state.pendingDeleteIds];
+      state.pendingDeleteIds = [];
       els.deleteSingleModal.classList.add("hidden");
-      state.pendingDeleteItem = null;
+      if (idsToDelete.length === 0) return;
+
+      const itemsToDelete = state.items.filter((x) => idsToDelete.includes(x.id));
+      if (itemsToDelete.length === 0) return;
+
+      const activeIdBefore = state.items[state.currentIndex]?.id || null;
+
+      await flushPendingNoteSave();
+      pauseStageVideo();
 
       try {
         if (state.mode === "supabase" && state.supabase) {
-          if (target.storage_path) {
+          const storagePaths = itemsToDelete.map((i) => i.storage_path).filter(Boolean);
+          if (storagePaths.length > 0) {
             await state.supabase.storage
               .from(APP_CONFIG.BUCKET_NAME)
-              .remove([target.storage_path]);
+              .remove(storagePaths)
+              .catch(() => {});
           }
           const { error } = await state.supabase
             .from("review_items")
             .delete()
-            .eq("id", target.id);
+            .in("id", idsToDelete);
           if (error) throw error;
         } else {
-          await LocalDB.delete(target.id);
+          for (const item of itemsToDelete) {
+            if (item.image_url && item.image_url.startsWith("blob:")) {
+              URL.revokeObjectURL(item.image_url);
+            }
+            await LocalDB.delete(item.id);
+          }
         }
 
-        const deletedIdx = state.items.findIndex(i => i.id === target.id);
-        state.items = state.items.filter(i => i.id !== target.id);
+        const deleteSet = new Set(idsToDelete);
+        idsToDelete.forEach((id) => state.selectedIds.delete(id));
+        state.items = state.items.filter((x) => !deleteSet.has(x.id));
 
         if (state.items.length === 0) {
           state.currentIndex = 0;
-          if (state.isFullscreen) exitFullscreenMode();
-        } else if (deletedIdx <= state.currentIndex) {
-          state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.items.length - 1));
+        } else if (activeIdBefore && !deleteSet.has(activeIdBefore)) {
+          const preservedIdx = state.items.findIndex((x) => x.id === activeIdBefore);
+          state.currentIndex = preservedIdx !== -1 ? preservedIdx : Math.min(state.currentIndex, state.items.length - 1);
+        } else {
+          state.currentIndex = Math.min(state.currentIndex, state.items.length - 1);
         }
 
         renderWorkspace();
-        showToast(`Deleted ${target.filename}`);
+        showToast(
+          itemsToDelete.length === 1
+            ? `Deleted ${itemsToDelete[0].filename}`
+            : `Deleted ${itemsToDelete.length} items`
+        );
       } catch (err) {
         console.error("Delete item error:", err);
-        showToast(`Could not delete image: ${err.message || "Error"}`, true);
+        showToast(`Failed to delete: ${err.message || "Error"}`, true);
       }
     }
 
-    async function executeClearAllItems() {
+    async function confirmClearAllItems() {
       els.clearConfirmModal.classList.add("hidden");
       if (state.items.length === 0) return;
 
+      await flushPendingNoteSave();
+      pauseStageVideo();
+
       try {
         if (state.mode === "supabase" && state.supabase) {
-          const paths = state.items.map(i => i.storage_path).filter(Boolean);
+          const paths = state.items.map((i) => i.storage_path).filter(Boolean);
           if (paths.length > 0) {
-            await state.supabase.storage.from(APP_CONFIG.BUCKET_NAME).remove(paths);
+            await state.supabase.storage
+              .from(APP_CONFIG.BUCKET_NAME)
+              .remove(paths)
+              .catch(() => {});
           }
-          const ids = state.items.map(i => i.id);
+          const ids = state.items.map((i) => i.id);
           if (ids.length > 0) {
             const { error } = await state.supabase
               .from("review_items")
@@ -1509,364 +2072,259 @@
             if (error) throw error;
           }
         } else {
+          state.items.forEach((i) => {
+            if (i.image_url && i.image_url.startsWith("blob:")) {
+              URL.revokeObjectURL(i.image_url);
+            }
+          });
           await LocalDB.clear();
         }
 
         state.items = [];
+        state.selectedIds.clear();
+        state.lastSelectedThumbIndex = null;
         state.currentIndex = 0;
-        sessionStorage.removeItem(STORAGE_KEYS.SESSION_LAST_FILE);
-        if (state.isFullscreen) exitFullscreenMode();
-
+        if (state.isFullscreen) exitStageFullscreen();
         renderWorkspace();
-        showToast("Cleared all images and notes");
+        showToast("Cleared all media and notes.");
       } catch (err) {
         console.error("Clear all error:", err);
-        showToast(`Failed to clear workspace: ${err.message || "Error"}`, true);
+        showToast(`Failed to clear batch: ${err.message || "Error"}`, true);
       }
     }
 
     // ========================================================================
-    // 10. NOTES SAVING & PERSISTENCE
+    // 10. RENDERING, NAVIGATION & FULLSCREEN STAGE CONTROLS
     // ========================================================================
-    function setSaveIndicators(statusText) {
-      els.saveStatusLabel.textContent = statusText;
-      els.fsSaveIndicator.textContent = statusText;
+    function updateFullscreenNoteBadge(item) {
+      const hasNote = Boolean(item && item.notes && item.notes.trim().length > 0);
+      els.fsNoteBadgeDot.classList.toggle("hidden", !hasNote);
     }
 
-    async function persistNoteNow(item) {
-      if (!item) return;
-      setSaveIndicators("Saving...");
-
-      try {
-        if (state.mode === "supabase" && state.supabase) {
-          const { error } = await state.supabase
-            .from("review_items")
-            .update({
-              notes: item.notes || "",
-              updated_at: new Date().toISOString()
-            })
-            .eq("id", item.id);
-          if (error) throw error;
-        } else {
-          item.updated_at = new Date().toISOString();
-          await LocalDB.put(item);
-        }
-        setSaveIndicators("Saved");
-      } catch (err) {
-        console.error("Failed saving note:", err);
-        setSaveIndicators("Save error");
-      }
-    }
-
-    async function flushPendingNoteSave() {
-      if (state.saveTimer) {
-        clearTimeout(state.saveTimer);
-        state.saveTimer = null;
-        const current = state.items[state.currentIndex];
-        if (current) {
-          await persistNoteNow(current);
-        }
-      }
-    }
-
-    function handleNoteTyping(newText, source) {
-      const current = state.items[state.currentIndex];
-      if (!current) return;
-
-      current.notes = newText;
-      if (source === "sidebar") {
-        els.fsNotesTextarea.value = newText;
-      } else {
-        els.notesTextarea.value = newText;
-      }
-
-      els.fsNoteBadgeDot.classList.toggle("hidden", !(newText && newText.trim()));
-      setSaveIndicators("Unsaved...");
-
-      if (state.saveTimer) clearTimeout(state.saveTimer);
-      const targetItem = current;
-      state.saveTimer = setTimeout(() => {
-        state.saveTimer = null;
-        persistNoteNow(targetItem);
-      }, 450);
-    }
-
-    // ========================================================================
-    // 11. NAVIGATION, VIEW MODES & FULLSCREEN
-    // ========================================================================
-    async function goToIndex(newIndex) {
-      if (state.items.length === 0) return;
-      await flushPendingNoteSave();
-      const bounded = Math.max(0, Math.min(newIndex, state.items.length - 1));
-      state.currentIndex = bounded;
-      renderWorkspace();
-      wakeStageControls();
-    }
-
-    function setViewMode(mode) {
-      if (state.items.length === 0) return;
-      state.viewMode = mode;
-      sessionStorage.setItem(STORAGE_KEYS.SESSION_VIEW_MODE, mode);
-      renderWorkspace();
-    }
-
-    function toggleSidebar() {
-      state.sidebarOpen = !state.sidebarOpen;
-      sessionStorage.setItem(STORAGE_KEYS.SESSION_SIDEBAR_OPEN, String(state.sidebarOpen));
-      renderWorkspace(true);
-    }
-
-    async function toggleFullscreenMode() {
-      if (state.items.length === 0) return;
-      if (state.viewMode !== "single") {
-        setViewMode("single");
-      }
-
-      if (!state.isFullscreen) {
-        try {
-          if (els.stageWrapper.requestFullscreen) {
-            await els.stageWrapper.requestFullscreen();
-          } else if (els.stageWrapper.webkitRequestFullscreen) {
-            await els.stageWrapper.webkitRequestFullscreen();
-          } else {
-            els.stageWrapper.classList.add("pseudo-fullscreen");
-            syncFullscreenUI(true);
-          }
-        } catch (_err) {
-          // Fallback when iframe permissions block native Fullscreen API
-          els.stageWrapper.classList.add("pseudo-fullscreen");
-          syncFullscreenUI(true);
-        }
-      } else {
-        exitFullscreenMode();
-      }
-    }
-
-    async function exitFullscreenMode() {
-      try {
-        if (document.fullscreenElement && document.exitFullscreen) {
-          await document.exitFullscreen();
-        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
-          await document.webkitExitFullscreen();
-        }
-      } catch (_err) {
-        // Ignore native exit errors
-      }
-      els.stageWrapper.classList.remove("pseudo-fullscreen");
-      syncFullscreenUI(false);
-    }
-
-    function syncFullscreenUI(active) {
-      state.isFullscreen = active;
-      els.stageWrapper.classList.toggle("is-fullscreen", active);
-      els.iconEnterFs.classList.toggle("hidden", active);
-      els.iconExitFs.classList.toggle("hidden", !active);
-      els.fullscreenBtnLabel.textContent = active ? "Exit Fullscreen" : "Fullscreen";
-      els.fsFilenameOverlay.classList.toggle("hidden", !active);
-      els.fsNotesToggleBtn.classList.toggle("hidden", !active);
-      els.fsNotesToggleBtn.classList.toggle("flex", active);
-
-      if (!active) {
-        state.fsDrawerOpen = false;
-        els.fsNotesDrawer.classList.add("hidden");
-      }
-      wakeStageControls();
-    }
-
-    function toggleFsNotesDrawer() {
-      if (!state.isFullscreen) return;
-      state.fsDrawerOpen = !state.fsDrawerOpen;
-      els.fsNotesDrawer.classList.toggle("hidden", !state.fsDrawerOpen);
-      if (state.fsDrawerOpen) {
-        els.stageWrapper.classList.remove("controls-hidden");
-        setTimeout(() => els.fsNotesTextarea.focus(), 40);
-      }
-    }
-
-    function wakeStageControls() {
-      els.stageWrapper.classList.remove("controls-hidden");
-      if (state.idleTimer) clearTimeout(state.idleTimer);
-      state.idleTimer = setTimeout(() => {
-        const isTypingFs = document.activeElement === els.fsNotesTextarea;
-        if (!isTypingFs && !state.fsDrawerOpen) {
-          els.stageWrapper.classList.add("controls-hidden");
-        }
-      }, 2200);
-    }
-
-    // ========================================================================
-    // 12. RENDERING WORKSPACE & DRAGGABLE THUMBNAILS
-    // ========================================================================
-    function renderWorkspace(preserveInputFocus = false) {
-      const total = state.items.length;
-      const hasItems = total > 0;
+    function renderWorkspace(options = {}) {
+      const { preserveActiveNoteInput = false } = options;
+      const count = state.items.length;
+      const hasItems = count > 0;
 
       els.toggleViewBtn.disabled = !hasItems;
-      els.toggleSidebarBtn.disabled = !hasItems || state.viewMode !== "single";
+      els.toggleSidebarBtn.disabled = !hasItems || state.viewMode === "grid";
       els.clearAllBtn.disabled = !hasItems;
 
       if (!hasItems) {
-        els.headerCounter.classList.add("hidden");
-        els.headerFilename.textContent = "No images loaded";
-        els.headerFilename.title = "";
+        pauseStageVideo();
         els.emptyState.classList.remove("hidden");
         els.singleViewSection.classList.add("hidden");
         els.gridViewSection.classList.add("hidden");
+        els.headerCounter.classList.add("hidden");
+        els.headerFilename.textContent = "No media loaded";
+        els.headerFilename.title = "";
         return;
       }
 
       els.emptyState.classList.add("hidden");
-      state.currentIndex = Math.max(0, Math.min(state.currentIndex, total - 1));
+      state.currentIndex = Math.max(0, Math.min(state.currentIndex, count - 1));
       const activeItem = state.items[state.currentIndex];
 
-      sessionStorage.setItem(STORAGE_KEYS.SESSION_LAST_FILE, activeItem.filename);
+      try {
+        sessionStorage.setItem(STORAGE_KEYS.LAST_ACTIVE_FILENAME, activeItem.filename);
+      } catch (_) {}
 
-      const counterText = `${state.currentIndex + 1} / ${total}`;
-      els.headerCounter.textContent = counterText;
+      const counterStr = `${String(state.currentIndex + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
+      els.headerCounter.textContent = counterStr;
       els.headerCounter.classList.remove("hidden");
       els.headerFilename.textContent = activeItem.filename;
       els.headerFilename.title = activeItem.filename;
 
-      // Update view toggle label & icon
-      const isGrid = state.viewMode === "grid";
-      els.iconGrid.classList.toggle("hidden", isGrid);
-      els.iconSingle.classList.toggle("hidden", !isGrid);
-      els.toggleViewLabel.textContent = isGrid ? "Single View" : "Thumbnails";
+      els.fsCounter.textContent = counterStr;
+      els.fsFilename.textContent = activeItem.filename;
+      els.sidebarFilenameSub.textContent = activeItem.filename;
+      els.fsDrawerTitle.textContent = `Notes — ${activeItem.filename}`;
 
-      if (isGrid) {
+      // Toggle between Single View and Grid View
+      if (state.viewMode === "grid") {
+        pauseStageVideo();
         els.singleViewSection.classList.add("hidden");
         els.gridViewSection.classList.remove("hidden");
-        renderThumbnailsGrid();
+        els.iconGrid.classList.add("hidden");
+        els.iconSingle.classList.remove("hidden");
+        els.toggleViewLabel.textContent = "Single View";
+        renderGrid();
+        return;
+      }
+
+      els.gridViewSection.classList.add("hidden");
+      els.singleViewSection.classList.remove("hidden");
+      els.iconGrid.classList.remove("hidden");
+      els.iconSingle.classList.add("hidden");
+      els.toggleViewLabel.textContent = "Thumbnails";
+
+      els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
+      els.prevBtn.disabled = count <= 1;
+      els.nextBtn.disabled = count <= 1;
+
+      // Render either MP4 Video or 16:9 Image on the pure black stage
+      if (isVideoItem(activeItem)) {
+        els.stageImage.classList.add("hidden");
+        els.stageImage.removeAttribute("src");
+        els.imageSpinner.classList.add("hidden");
+
+        els.stageVideo.classList.remove("hidden");
+        if (els.stageVideo.getAttribute("data-src") !== activeItem.image_url) {
+          els.stageVideo.setAttribute("data-src", activeItem.image_url);
+          els.stageVideo.src = activeItem.image_url;
+          els.stageVideo.load();
+        }
       } else {
-        els.gridViewSection.classList.add("hidden");
-        els.singleViewSection.classList.remove("hidden");
+        pauseStageVideo();
+        els.stageVideo.classList.add("hidden");
+        els.stageVideo.removeAttribute("src");
+        els.stageVideo.removeAttribute("data-src");
 
-        // Sidebar visibility
-        els.notesSidebar.classList.toggle("hidden", !state.sidebarOpen);
-
-        // Stage image
-        if (els.stageImage.dataset.currentUrl !== activeItem.image_url) {
+        els.stageImage.classList.remove("hidden");
+        if (els.stageImage.getAttribute("data-src") !== activeItem.image_url) {
           els.imageSpinner.classList.remove("hidden");
-          els.stageImage.dataset.currentUrl = activeItem.image_url;
+          els.stageImage.setAttribute("data-src", activeItem.image_url);
           els.stageImage.src = activeItem.image_url;
         }
-
-        // Prev / Next buttons
-        els.prevBtn.disabled = state.currentIndex <= 0;
-        els.nextBtn.disabled = state.currentIndex >= total - 1;
-
-        // Fullscreen overlays
-        els.fsCounter.textContent = counterText;
-        els.fsFilename.textContent = activeItem.filename;
-        els.fsDrawerTitle.textContent = `Notes — ${activeItem.filename}`;
-        els.sidebarFilenameSub.textContent = activeItem.filename;
-
-        const hasNote = Boolean(activeItem.notes && activeItem.notes.trim());
-        els.fsNoteBadgeDot.classList.toggle("hidden", !hasNote);
-
-        if (!preserveInputFocus || document.activeElement !== els.notesTextarea) {
-          els.notesTextarea.value = activeItem.notes || "";
-        }
-        if (!preserveInputFocus || document.activeElement !== els.fsNotesTextarea) {
-          els.fsNotesTextarea.value = activeItem.notes || "";
-        }
+        recordMediaViewInSupabase(activeItem);
       }
+
+      if (!preserveActiveNoteInput) {
+        els.notesTextarea.value = activeItem.notes || "";
+        els.fsNotesTextarea.value = activeItem.notes || "";
+        setNoteSaveLabels("Saved");
+      }
+      updateFullscreenNoteBadge(activeItem);
     }
 
-    function renderThumbnailsGrid() {
+    function renderGrid() {
+      updateGridSelectionBar();
       els.thumbnailsGrid.innerHTML = "";
+      const anySelected = state.selectedIds.size > 0;
 
-      state.items.forEach((item, idx) => {
-        const isCurrent = idx === state.currentIndex;
-        const hasNote = Boolean(item.notes && item.notes.trim());
+      state.items.forEach((item, index) => {
+        const isActive = index === state.currentIndex;
+        const isSelected = state.selectedIds.has(item.id);
+        const hasNote = Boolean(item.notes && item.notes.trim().length > 0);
+        const isVid = isVideoItem(item);
 
         const card = document.createElement("div");
         card.draggable = true;
-        card.dataset.index = String(idx);
-        card.className = `group relative rounded-2xl overflow-hidden bg-zinc-950 border transition cursor-pointer flex flex-col ${
-          isCurrent
-            ? "border-white/60 ring-1 ring-white/30"
+        card.dataset.index = String(index);
+        card.className = `group relative rounded-xl overflow-hidden bg-zinc-950 border transition cursor-pointer flex flex-col ${
+          isSelected
+            ? "border-sky-400 ring-2 ring-sky-400/35"
+            : isActive
+            ? "border-white/70 ring-1 ring-white/30"
             : "border-zinc-800/90 hover:border-zinc-600"
         }`;
 
-        // 16:9 Thumbnail Frame
-        const imgWrap = document.createElement("div");
-        imgWrap.className = "relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden";
+        const mediaBox = document.createElement("div");
+        mediaBox.className = "relative aspect-video bg-black flex items-center justify-center overflow-hidden";
 
-        const img = document.createElement("img");
-        img.src = item.image_url;
-        img.alt = item.filename;
-        img.loading = "lazy";
-        img.draggable = false;
-        img.className = "w-full h-full object-contain select-none";
-        imgWrap.appendChild(img);
+        if (isVid) {
+          const vidThumb = document.createElement("video");
+          vidThumb.src = item.image_url;
+          vidThumb.muted = true;
+          vidThumb.playsInline = true;
+          vidThumb.preload = "metadata";
+          vidThumb.className = "w-full h-full object-contain pointer-events-none";
+          mediaBox.appendChild(vidThumb);
 
-        // Index badge (top-left)
-        const badge = document.createElement("span");
-        badge.className = "absolute top-2.5 left-2.5 text-[11px] font-mono bg-black/75 backdrop-blur-md text-zinc-200 border border-white/10 px-2 py-0.5 rounded-md";
-        badge.textContent = String(idx + 1).padStart(2, "0");
-        imgWrap.appendChild(badge);
+          const vidBadge = document.createElement("span");
+          vidBadge.className = "absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-mono text-sky-300 flex items-center gap-1";
+          vidBadge.innerHTML = `<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>MP4`;
+          mediaBox.appendChild(vidBadge);
+        } else {
+          const img = document.createElement("img");
+          img.src = item.image_url;
+          img.alt = item.filename;
+          img.loading = "lazy";
+          img.draggable = false;
+          img.className = "w-full h-full object-contain pointer-events-none";
+          mediaBox.appendChild(img);
+        }
 
-        // Per-thumbnail Delete Button (top-right)
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.title = `Delete ${item.filename}`;
-        delBtn.className = "absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/75 hover:bg-red-600 text-zinc-300 hover:text-white border border-white/15 opacity-0 group-hover:opacity-100 focus:opacity-100 transition cursor-pointer";
-        delBtn.innerHTML = `
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
-          </svg>
-        `;
-        delBtn.addEventListener("click", (e) => {
+        const indexBadge = document.createElement("span");
+        indexBadge.className = "absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-sm border border-white/10 text-[11px] font-mono text-zinc-200 pointer-events-none";
+        indexBadge.textContent = String(index + 1).padStart(2, "0");
+        mediaBox.appendChild(indexBadge);
+
+        // Multi-Select Checkbox Button (Top-Right)
+        const selectBtn = document.createElement("button");
+        selectBtn.type = "button";
+        selectBtn.title = isSelected ? "Deselect item" : "Select item (Shift-click for range)";
+        selectBtn.setAttribute("aria-pressed", String(isSelected));
+        selectBtn.className = `absolute top-2 right-2 z-10 w-7 h-7 rounded-lg flex items-center justify-center border transition cursor-pointer ${
+          isSelected
+            ? "bg-sky-500 border-sky-400 text-black opacity-100 shadow-md"
+            : anySelected
+            ? "bg-black/75 hover:bg-zinc-900 border-white/30 text-transparent hover:text-zinc-400 opacity-100 backdrop-blur-sm"
+            : "bg-black/75 hover:bg-zinc-900 border-white/25 text-zinc-300 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 backdrop-blur-sm"
+        }`;
+        selectBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>`;
+        selectBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          promptDeleteItem(item);
+          toggleThumbnailSelection(index, e.shiftKey);
         });
-        imgWrap.appendChild(delBtn);
-
-        // Footer with Filename + Note Indicator
-        const footer = document.createElement("div");
-        footer.className = "p-3 bg-zinc-950 border-t border-zinc-900 flex flex-col gap-1";
-
-        const titleRow = document.createElement("div");
-        titleRow.className = "flex items-center justify-between gap-2";
-
-        const nameEl = document.createElement("span");
-        nameEl.className = "text-xs font-medium text-zinc-100 truncate";
-        nameEl.textContent = item.filename;
-        nameEl.title = item.filename;
-        titleRow.appendChild(nameEl);
+        mediaBox.appendChild(selectBtn);
 
         if (hasNote) {
           const notePill = document.createElement("span");
-          notePill.className = "shrink-0 inline-flex items-center gap-1 text-[10px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 px-1.5 py-0.5 rounded";
-          notePill.textContent = "Note";
-          titleRow.appendChild(notePill);
+          notePill.className = "absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-sky-500/20 backdrop-blur-sm border border-sky-400/40 text-[10px] font-medium text-sky-200 pointer-events-none";
+          notePill.textContent = "Notes";
+          mediaBox.appendChild(notePill);
         }
 
-        footer.appendChild(titleRow);
+        const footer = document.createElement("div");
+        footer.className = "px-3 py-2.5 bg-zinc-950 border-t border-zinc-900 flex items-center justify-between gap-2";
 
-        if (hasNote) {
-          const previewEl = document.createElement("p");
-          previewEl.className = "text-[11px] text-zinc-400 truncate";
-          previewEl.textContent = item.notes.trim();
-          footer.appendChild(previewEl);
-        }
+        const footerText = document.createElement("div");
+        footerText.className = "min-w-0 flex-1 flex flex-col gap-0.5";
 
-        card.appendChild(imgWrap);
-        card.appendChild(footer);
+        const title = document.createElement("p");
+        title.className = "text-xs font-medium text-zinc-100 truncate";
+        title.textContent = item.filename;
+        footerText.appendChild(title);
 
-        // Click card -> open in Single View
-        card.addEventListener("click", () => {
-          state.currentIndex = idx;
-          setViewMode("single");
+        const notePreview = document.createElement("p");
+        notePreview.className = `text-[11px] truncate ${hasNote ? "text-sky-300/90" : "text-zinc-600"}`;
+        notePreview.textContent = hasNote ? item.notes : "No revision notes";
+        footerText.appendChild(notePreview);
+
+        // Quick Single-Item Delete Button in Card Footer
+        const quickDeleteBtn = document.createElement("button");
+        quickDeleteBtn.type = "button";
+        quickDeleteBtn.title = `Delete ${item.filename}`;
+        quickDeleteBtn.className = "shrink-0 p-1.5 rounded-lg text-zinc-500 hover:text-red-300 hover:bg-red-950/60 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer";
+        quickDeleteBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>`;
+        quickDeleteBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          promptDeleteItems([item.id]);
         });
 
-        // Drag-and-drop thumbnail reordering
+        footer.appendChild(footerText);
+        footer.appendChild(quickDeleteBtn);
+
+        card.appendChild(mediaBox);
+        card.appendChild(footer);
+
+        card.addEventListener("click", (e) => {
+          if (e.shiftKey || e.ctrlKey || e.metaKey || state.selectedIds.size > 0) {
+            toggleThumbnailSelection(index, e.shiftKey);
+            return;
+          }
+          state.currentIndex = index;
+          state.viewMode = "single";
+          renderWorkspace();
+        });
+
+        // HTML5 Drag & Drop Reordering
         card.addEventListener("dragstart", (e) => {
-          state.draggedThumbIndex = idx;
+          state.draggedThumbIndex = index;
           card.classList.add("thumb-dragging");
           e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", String(idx));
+          e.dataTransfer.setData("text/plain", String(index));
         });
 
         card.addEventListener("dragend", () => {
@@ -1874,11 +2332,11 @@
           card.classList.remove("thumb-dragging");
           els.thumbnailsGrid
             .querySelectorAll(".thumb-drop-target")
-            .forEach(el => el.classList.remove("thumb-drop-target"));
+            .forEach((el) => el.classList.remove("thumb-drop-target"));
         });
 
         card.addEventListener("dragover", (e) => {
-          if (state.draggedThumbIndex === null || state.draggedThumbIndex === idx) return;
+          if (state.draggedThumbIndex === null || state.draggedThumbIndex === index) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = "move";
           card.classList.add("thumb-drop-target");
@@ -1895,209 +2353,211 @@
           card.classList.remove("thumb-drop-target");
 
           const fromIdx = state.draggedThumbIndex;
-          const toIdx = idx;
+          const toIdx = index;
           state.draggedThumbIndex = null;
           if (fromIdx === toIdx) return;
 
           const activeId = state.items[state.currentIndex]?.id;
-          const reordered = [...state.items];
-          const [moved] = reordered.splice(fromIdx, 1);
-          reordered.splice(toIdx, 0, moved);
-          state.items = reordered;
+          const [moved] = state.items.splice(fromIdx, 1);
+          state.items.splice(toIdx, 0, moved);
 
           if (activeId) {
-            const newActiveIdx = state.items.findIndex(i => i.id === activeId);
-            if (newActiveIdx >= 0) state.currentIndex = newActiveIdx;
+            const newActiveIdx = state.items.findIndex((x) => x.id === activeId);
+            if (newActiveIdx !== -1) state.currentIndex = newActiveIdx;
           }
 
-          renderThumbnailsGrid();
           await persistCurrentItemOrder();
-          showToast("Saved new thumbnail order");
         });
 
         els.thumbnailsGrid.appendChild(card);
       });
     }
 
+    async function navigateStep(delta) {
+      if (state.items.length <= 1) return;
+      await flushPendingNoteSave();
+      pauseStageVideo();
+      const total = state.items.length;
+      state.currentIndex = (state.currentIndex + delta + total) % total;
+      renderWorkspace();
+      resetStageIdleTimer();
+    }
+
+    function applyFullscreenUI(isFs) {
+      state.isFullscreen = isFs;
+      els.stageWrapper.classList.toggle("is-fullscreen", isFs);
+      els.fsFilenameOverlay.classList.toggle("hidden", !isFs);
+      els.fsNotesToggleBtn.classList.toggle("hidden", !isFs);
+      els.fsNotesToggleBtn.classList.toggle("flex", isFs);
+      els.iconEnterFs.classList.toggle("hidden", isFs);
+      els.iconExitFs.classList.toggle("hidden", !isFs);
+      els.fullscreenBtnLabel.textContent = isFs ? "Exit" : "Fullscreen";
+
+      if (!isFs) {
+        state.fsDrawerOpen = false;
+        els.fsNotesDrawer.classList.add("hidden");
+        els.stageWrapper.classList.remove("controls-hidden");
+      } else {
+        resetStageIdleTimer();
+      }
+    }
+
+    async function toggleStageFullscreen() {
+      if (state.items.length === 0 || state.viewMode !== "single") return;
+      if (state.isFullscreen) {
+        exitStageFullscreen();
+        return;
+      }
+
+      try {
+        if (els.stageWrapper.requestFullscreen) {
+          await els.stageWrapper.requestFullscreen();
+          applyFullscreenUI(true);
+          return;
+        }
+      } catch (_) {
+        // Fallback to pseudo-fullscreen when iframe restricts native requestFullscreen
+      }
+
+      els.stageWrapper.classList.add("pseudo-fullscreen");
+      applyFullscreenUI(true);
+    }
+
+    function exitStageFullscreen() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      els.stageWrapper.classList.remove("pseudo-fullscreen");
+      applyFullscreenUI(false);
+    }
+
+    function resetStageIdleTimer() {
+      els.stageWrapper.classList.remove("controls-hidden");
+      if (state.idleTimer) clearTimeout(state.idleTimer);
+      if (!state.isFullscreen || state.fsDrawerOpen) return;
+
+      state.idleTimer = setTimeout(() => {
+        if (state.isFullscreen && !state.fsDrawerOpen) {
+          els.stageWrapper.classList.add("controls-hidden");
+        }
+      }, 2200);
+    }
+
     // ========================================================================
-    // 13. EVENT LISTENERS
+    // 11. EVENT LISTENERS & INITIALIZATION
     // ========================================================================
     function bindEvents() {
-      // Stage image load spinner clear
-      els.stageImage.addEventListener("load", () => {
-        els.imageSpinner.classList.add("hidden");
+      // Image & Video stage events
+      els.stageImage.addEventListener("load", () => els.imageSpinner.classList.add("hidden"));
+      els.stageImage.addEventListener("error", () => els.imageSpinner.classList.add("hidden"));
+      els.stageVideo.addEventListener("play", () => {
+        const activeItem = state.items[state.currentIndex];
+        if (activeItem) recordMediaViewInSupabase(activeItem);
       });
-      els.stageImage.addEventListener("error", () => {
-        els.imageSpinner.classList.add("hidden");
-      });
 
-      // Auto-hide stage controls on mouse movement / touch
-      els.stageWrapper.addEventListener("mousemove", wakeStageControls);
-      els.stageWrapper.addEventListener("mousedown", wakeStageControls);
-      els.stageWrapper.addEventListener("touchstart", wakeStageControls, { passive: true });
+      // Stage mouse movement for auto-hiding controls
+      els.stageWrapper.addEventListener("mousemove", resetStageIdleTimer);
+      els.stageWrapper.addEventListener("mousedown", resetStageIdleTimer);
+      els.stageWrapper.addEventListener("touchstart", resetStageIdleTimer, { passive: true });
 
-      // Touch swipe left/right on stage for mobile/tablet review
-      let touchStartX = null;
-      let touchStartY = null;
-      els.stageWrapper.addEventListener("touchstart", (e) => {
-        if (e.touches.length === 1) {
-          touchStartX = e.touches[0].clientX;
-          touchStartY = e.touches[0].clientY;
-        }
-      }, { passive: true });
-
-      els.stageWrapper.addEventListener("touchend", (e) => {
-        if (touchStartX === null || touchStartY === null) return;
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        const dy = e.changedTouches[0].clientY - touchStartY;
-        touchStartX = null;
-        touchStartY = null;
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-          if (dx < 0 && state.currentIndex < state.items.length - 1) {
-            goToIndex(state.currentIndex + 1);
-          } else if (dx > 0 && state.currentIndex > 0) {
-            goToIndex(state.currentIndex - 1);
-          }
-        }
-      }, { passive: true });
-
-      // Native fullscreen state change sync
-      const handleFsChange = () => {
-        const isNativeFs = Boolean(
-          document.fullscreenElement || document.webkitFullscreenElement
-        );
-        const isPseudoFs = els.stageWrapper.classList.contains("pseudo-fullscreen");
-        syncFullscreenUI(isNativeFs || isPseudoFs);
-      };
-      document.addEventListener("fullscreenchange", handleFsChange);
-      document.addEventListener("webkitfullscreenchange", handleFsChange);
-
-      // PIN Gate Form
-      els.pinForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const entered = els.pinInput.value.trim();
-        const expected = (state.expectedPin || "").trim();
-
-        if (entered === expected) {
-          const token = hashPinToken(expected);
-          if (els.rememberDeviceCheckbox.checked) {
-            localStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, token);
-          } else {
-            sessionStorage.setItem(STORAGE_KEYS.DEVICE_AUTH_HASH, token);
-          }
-          els.pinError.classList.add("hidden");
-          els.pinGateModal.classList.add("hidden");
-          await loadWorkspaceData();
-        } else {
-          els.pinError.classList.remove("hidden");
-          els.pinInput.select();
+      document.addEventListener("fullscreenchange", () => {
+        const nativeFs = Boolean(document.fullscreenElement);
+        if (!nativeFs && !els.stageWrapper.classList.contains("pseudo-fullscreen")) {
+          applyFullscreenUI(false);
+        } else if (nativeFs) {
+          applyFullscreenUI(true);
         }
       });
 
-      // File Input & Empty DropBox Click
+      // Header & Stage Buttons
       els.addImagesBtn.addEventListener("click", () => els.fileInput.click());
       els.emptyDropBox.addEventListener("click", () => els.fileInput.click());
-      els.fileInput.addEventListener("change", (e) => {
-        if (e.target.files?.length) {
-          handleFilesUpload(e.target.files);
-          e.target.value = "";
+      els.fileInput.addEventListener("change", (e) => handleFilesUpload(e.target.files));
+
+      els.toggleViewBtn.addEventListener("click", async () => {
+        if (state.items.length === 0) return;
+        await flushPendingNoteSave();
+        if (state.isFullscreen) exitStageFullscreen();
+        state.viewMode = state.viewMode === "single" ? "grid" : "single";
+        if (state.viewMode === "single") {
+          state.selectedIds.clear();
+          state.lastSelectedThumbIndex = null;
+        }
+        renderWorkspace();
+      });
+
+      els.toggleSidebarBtn.addEventListener("click", () => {
+        state.sidebarOpen = !state.sidebarOpen;
+        renderWorkspace({ preserveActiveNoteInput: true });
+      });
+
+      els.selectAllGridBtn.addEventListener("click", () => {
+        if (state.items.length === 0) return;
+        if (state.selectedIds.size === state.items.length) {
+          state.selectedIds.clear();
+          state.lastSelectedThumbIndex = null;
+        } else {
+          state.items.forEach((i) => state.selectedIds.add(i.id));
+        }
+        renderGrid();
+      });
+
+      els.clearSelectionGridBtn.addEventListener("click", () => {
+        state.selectedIds.clear();
+        state.lastSelectedThumbIndex = null;
+        renderGrid();
+      });
+
+      els.deleteSelectedGridBtn.addEventListener("click", () => {
+        if (state.selectedIds.size === 0) return;
+        promptDeleteItems(Array.from(state.selectedIds));
+      });
+
+      els.sortAzBtn.addEventListener("click", resetOrderAlphabetically);
+
+      els.prevBtn.addEventListener("click", () => navigateStep(-1));
+      els.nextBtn.addEventListener("click", () => navigateStep(1));
+      els.fullscreenBtn.addEventListener("click", toggleStageFullscreen);
+
+      els.fsNotesToggleBtn.addEventListener("click", () => {
+        state.fsDrawerOpen = !state.fsDrawerOpen;
+        els.fsNotesDrawer.classList.toggle("hidden", !state.fsDrawerOpen);
+        if (state.fsDrawerOpen) {
+          els.stageWrapper.classList.remove("controls-hidden");
+          setTimeout(() => els.fsNotesTextarea.focus(), 40);
+        } else {
+          resetStageIdleTimer();
         }
       });
 
-      // Full-Window Drag & Drop Anytime (ignores internal thumbnail drags)
-      let dragDepth = 0;
-      window.addEventListener("dragenter", (e) => {
-        if (
-          state.isUploading ||
-          state.draggedThumbIndex !== null ||
-          !e.dataTransfer?.types?.includes("Files")
-        ) {
-          return;
-        }
-        e.preventDefault();
-        dragDepth++;
-        els.dropOverlay.classList.add("drop-active");
-      });
-
-      window.addEventListener("dragover", (e) => {
-        if (
-          state.isUploading ||
-          state.draggedThumbIndex !== null ||
-          !e.dataTransfer?.types?.includes("Files")
-        ) {
-          return;
-        }
-        e.preventDefault();
-      });
-
-      window.addEventListener("dragleave", () => {
-        dragDepth = Math.max(0, dragDepth - 1);
-        if (dragDepth === 0) {
-          els.dropOverlay.classList.remove("drop-active");
-        }
-      });
-
-      window.addEventListener("drop", (e) => {
-        if (state.draggedThumbIndex !== null) return;
-        e.preventDefault();
-        dragDepth = 0;
-        els.dropOverlay.classList.remove("drop-active");
-        if (state.isUploading || !els.pinGateModal.classList.contains("hidden")) return;
-        if (e.dataTransfer?.files?.length) {
-          handleFilesUpload(e.dataTransfer.files);
-        }
-      });
-
-      // Header & Stage Navigation Buttons
-      els.prevBtn.addEventListener("click", () => goToIndex(state.currentIndex - 1));
-      els.nextBtn.addEventListener("click", () => goToIndex(state.currentIndex + 1));
-
-      els.toggleViewBtn.addEventListener("click", () => {
-        setViewMode(state.viewMode === "single" ? "grid" : "single");
-      });
-      els.toggleSidebarBtn.addEventListener("click", toggleSidebar);
-      els.fullscreenBtn.addEventListener("click", toggleFullscreenMode);
-      els.fsNotesToggleBtn.addEventListener("click", toggleFsNotesDrawer);
       els.closeFsDrawerBtn.addEventListener("click", () => {
         state.fsDrawerOpen = false;
         els.fsNotesDrawer.classList.add("hidden");
+        resetStageIdleTimer();
       });
 
-      // Reset Order A-Z Button
-      els.sortAzBtn.addEventListener("click", resetOrderAlphabetically);
-
-      // Notes Typing Listeners
+      // Synchronized Note Textareas (Normal Sidebar + Fullscreen Floating Drawer)
       els.notesTextarea.addEventListener("input", (e) => {
-        handleNoteTyping(e.target.value, "sidebar");
+        els.fsNotesTextarea.value = e.target.value;
+        scheduleNoteSave(e.target.value);
       });
+
       els.fsNotesTextarea.addEventListener("input", (e) => {
-        handleNoteTyping(e.target.value, "fullscreen");
+        els.notesTextarea.value = e.target.value;
+        scheduleNoteSave(e.target.value);
       });
 
-      // Flush pending note on accidental refresh & warn if mid-upload
-      window.addEventListener("beforeunload", (e) => {
-        if (state.saveTimer && state.items[state.currentIndex]) {
-          clearTimeout(state.saveTimer);
-          persistNoteNow(state.items[state.currentIndex]);
-        }
-        if (state.isUploading) {
-          e.preventDefault();
-          e.returnValue = "";
-        }
+      // Modals
+      els.closeVideoFormatBtn.addEventListener("click", () => {
+        els.videoFormatModal.classList.add("hidden");
       });
 
-      // Delete Single Image Modal
-      els.deleteCurrentBtn.addEventListener("click", () => {
-        const current = state.items[state.currentIndex];
-        if (current) promptDeleteItem(current);
-      });
+      els.deleteCurrentBtn.addEventListener("click", promptDeleteCurrentItem);
       els.cancelDeleteSingleBtn.addEventListener("click", () => {
-        state.pendingDeleteItem = null;
+        state.pendingDeleteIds = [];
         els.deleteSingleModal.classList.add("hidden");
       });
-      els.confirmDeleteSingleBtn.addEventListener("click", executeDeleteSingleItem);
-
-      // Clear All Confirmation Modal
+      els.confirmDeleteSingleBtn.addEventListener("click", confirmDeleteItems);
       els.clearAllBtn.addEventListener("click", () => {
         if (state.items.length === 0) return;
         els.clearCountLabel.textContent = String(state.items.length);
@@ -2106,72 +2566,119 @@
       els.cancelClearBtn.addEventListener("click", () => {
         els.clearConfirmModal.classList.add("hidden");
       });
-      els.confirmClearBtn.addEventListener("click", executeClearAllItems);
+      els.confirmClearBtn.addEventListener("click", confirmClearAllItems);
 
-      // Shortcuts (?) Modal
       els.shortcutsHelpBtn.addEventListener("click", () => {
-        els.shortcutsModal.classList.toggle("hidden");
+        els.shortcutsModal.classList.remove("hidden");
       });
       els.closeShortcutsBtn.addEventListener("click", () => {
         els.shortcutsModal.classList.add("hidden");
       });
-      els.shortcutsModal.addEventListener("click", (e) => {
-        if (e.target === els.shortcutsModal) els.shortcutsModal.classList.add("hidden");
-      });
 
-      // Workspace Sync Status / Setup Modal
-      els.cloudStatusBtn.addEventListener("click", () => {
-        els.setupModal.classList.remove("hidden");
-      });
-      els.closeSetupBtn.addEventListener("click", () => {
+      // Cloud Sync & Monthly Usage Modal
+      els.cloudStatusBtn.addEventListener("click", openSetupModal);
+      els.closeSetupBtn.addEventListener("click", () => els.setupModal.classList.add("hidden"));
+      els.doneStatusBtn.addEventListener("click", () => els.setupModal.classList.add("hidden"));
+      els.refreshUsageBtn.addEventListener("click", refreshSupabaseUsageMeters);
+      els.lockDeviceProdBtn.addEventListener("click", forgetPasscodeOnMachine);
+      els.lockDeviceNowBtn.addEventListener("click", forgetPasscodeOnMachine);
+
+      els.useLocalDemoBtn.addEventListener("click", async () => {
+        try {
+          localStorage.setItem(STORAGE_KEYS.FORCE_LOCAL_DEMO, "1");
+        } catch (_) {}
         els.setupModal.classList.add("hidden");
-      });
-      els.doneStatusBtn.addEventListener("click", () => {
-        els.setupModal.classList.add("hidden");
+        await connectBackend();
+        showToast("Switched to Local Demo mode.");
       });
 
       els.setupForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const url = els.cfgUrlInput.value.trim();
         const key = els.cfgKeyInput.value.trim();
-        if (url && key) {
-          localStorage.setItem(STORAGE_KEYS.SAVED_SB_URL, url);
-          localStorage.setItem(STORAGE_KEYS.SAVED_SB_KEY, key);
+        if (!url || !key) return;
+
+        try {
+          localStorage.removeItem(STORAGE_KEYS.FORCE_LOCAL_DEMO);
+          localStorage.setItem(STORAGE_KEYS.CUSTOM_URL, url);
+          localStorage.setItem(STORAGE_KEYS.CUSTOM_KEY, key);
+        } catch (_) {}
+
+        els.setupModal.classList.add("hidden");
+        await connectBackend();
+      });
+
+      // PIN Unlock Form
+      els.pinForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const entered = els.pinInput.value.trim();
+        if (entered === state.expectedPin) {
+          els.pinError.classList.add("hidden");
+          els.pinGateModal.classList.add("hidden");
+          if (els.rememberDeviceCheckbox.checked) {
+            try {
+              localStorage.setItem(STORAGE_KEYS.UNLOCKED_TOKEN, btoa(`pin:${state.expectedPin}`));
+            } catch (_) {}
+          }
+        } else {
+          els.pinError.classList.remove("hidden");
+          els.pinInput.select();
         }
-        els.setupModal.classList.add("hidden");
-        await initBackendConnection();
       });
 
-      els.useLocalDemoBtn.addEventListener("click", async () => {
-        localStorage.removeItem(STORAGE_KEYS.SAVED_SB_URL);
-        localStorage.removeItem(STORAGE_KEYS.SAVED_SB_KEY);
-        els.setupModal.classList.add("hidden");
-        await initBackendConnection();
+      // Global File Drag & Drop (ignores internal thumbnail reordering drags)
+      window.addEventListener("dragenter", (e) => {
+        if (state.draggedThumbIndex !== null) return;
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+        e.preventDefault();
+        state.dragCounter += 1;
+        els.dropOverlay.classList.add("drop-active");
       });
 
-      const forgetMachinePasscode = () => {
-        localStorage.removeItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
-        sessionStorage.removeItem(STORAGE_KEYS.DEVICE_AUTH_HASH);
-        els.setupModal.classList.add("hidden");
-        verifyDevicePasscodeGate();
-      };
-      els.lockDeviceNowBtn.addEventListener("click", forgetMachinePasscode);
-      els.lockDeviceProdBtn.addEventListener("click", forgetMachinePasscode);
+      window.addEventListener("dragover", (e) => {
+        if (state.draggedThumbIndex !== null) return;
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+        e.preventDefault();
+      });
 
-      // Keyboard Shortcuts (Disabled safely while typing in inputs/textareas)
+      window.addEventListener("dragleave", (e) => {
+        if (state.draggedThumbIndex !== null) return;
+        state.dragCounter = Math.max(0, state.dragCounter - 1);
+        if (state.dragCounter === 0) {
+          els.dropOverlay.classList.remove("drop-active");
+        }
+      });
+
+      window.addEventListener("drop", (e) => {
+        if (state.draggedThumbIndex !== null) return;
+        if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) {
+          state.dragCounter = 0;
+          els.dropOverlay.classList.remove("drop-active");
+          return;
+        }
+        e.preventDefault();
+        state.dragCounter = 0;
+        els.dropOverlay.classList.remove("drop-active");
+        handleFilesUpload(e.dataTransfer.files);
+      });
+
+      // Keyboard Shortcuts
       window.addEventListener("keydown", (e) => {
-        if (state.isUploading || !els.pinGateModal.classList.contains("hidden")) return;
+        if (!els.pinGateModal.classList.contains("hidden")) return;
 
-        const tag = document.activeElement?.tagName;
-        const isTyping = tag === "TEXTAREA" || tag === "INPUT";
+        const tag = (document.activeElement?.tagName || "").toLowerCase();
+        const isTyping = tag === "textarea" || tag === "input";
 
         if (e.key === "Escape") {
+          if (!els.videoFormatModal.classList.contains("hidden")) {
+            els.videoFormatModal.classList.add("hidden");
+            return;
+          }
           if (!els.shortcutsModal.classList.contains("hidden")) {
             els.shortcutsModal.classList.add("hidden");
             return;
           }
           if (!els.deleteSingleModal.classList.contains("hidden")) {
-            state.pendingDeleteItem = null;
             els.deleteSingleModal.classList.add("hidden");
             return;
           }
@@ -2189,7 +2696,13 @@
             return;
           }
           if (state.isFullscreen) {
-            exitFullscreenMode();
+            exitStageFullscreen();
+            return;
+          }
+          if (state.viewMode === "grid" && state.selectedIds.size > 0) {
+            state.selectedIds.clear();
+            state.lastSelectedThumbIndex = null;
+            renderGrid();
             return;
           }
           if (isTyping) {
@@ -2202,27 +2715,38 @@
 
         if (e.key === "ArrowLeft") {
           e.preventDefault();
-          if (state.currentIndex > 0) goToIndex(state.currentIndex - 1);
+          navigateStep(-1);
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
-          if (state.currentIndex < state.items.length - 1) goToIndex(state.currentIndex + 1);
+          navigateStep(1);
+        } else if (e.key === " " && state.viewMode === "single") {
+          const activeItem = state.items[state.currentIndex];
+          if (activeItem && isVideoItem(activeItem)) {
+            e.preventDefault();
+            if (els.stageVideo.paused) {
+              els.stageVideo.play().catch(() => {});
+            } else {
+              els.stageVideo.pause();
+            }
+          }
         } else if (e.key === "f" || e.key === "F") {
           e.preventDefault();
-          toggleFullscreenMode();
-        } else if (e.key === "n" || e.key === "N") {
-          if (state.isFullscreen) {
-            e.preventDefault();
-            toggleFsNotesDrawer();
-          }
+          toggleStageFullscreen();
+        } else if ((e.key === "n" || e.key === "N") && state.isFullscreen) {
+          e.preventDefault();
+          els.fsNotesToggleBtn.click();
         } else if (e.key === "g" || e.key === "G") {
-          if (state.items.length > 0 && !state.isFullscreen) {
+          if (state.items.length > 0) {
             e.preventDefault();
-            setViewMode(state.viewMode === "single" ? "grid" : "single");
+            els.toggleViewBtn.click();
           }
         } else if (e.key === "Delete" || e.key === "Backspace") {
-          if (state.items.length > 0 && state.viewMode === "single") {
+          if (state.items.length > 0 && state.viewMode === "single" && e.key === "Delete") {
             e.preventDefault();
-            promptDeleteItem(state.items[state.currentIndex]);
+            promptDeleteCurrentItem();
+          } else if (state.viewMode === "grid" && state.selectedIds.size > 0) {
+            e.preventDefault();
+            promptDeleteItems(Array.from(state.selectedIds));
           }
         } else if (e.key === "?") {
           e.preventDefault();
@@ -2231,13 +2755,12 @@
       });
     }
 
-    // ========================================================================
-    // 14. BOOTSTRAP APPLICATION
-    // ========================================================================
-    window.addEventListener("DOMContentLoaded", () => {
+    async function initApp() {
       bindEvents();
-      initBackendConnection();
-    });
+      await connectBackend();
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
   </script>
 </body>
 </html>
