@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KeysReviewer — Image & Video Review Studio</title>
+  <title>KeysReviewer — Image & Video Review Studio v1.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -866,8 +866,9 @@
     const APP_CONFIG = {
       SUPABASE_URL: "https://hnyedjjhgmmjrsphltet.supabase.co",
       SUPABASE_ANON_KEY: "sb_publishable_c1mlrK-gn_cQcVWO--qPRw_vB5-xyQK",
+      AUTH_EMAIL: "gtvnews@vgfx.local", // Shared Supabase Auth user
       BUCKET_NAME: "review-images",
-      FALLBACK_TEAM_PIN: "", // Stored securely in Supabase public.app_settings
+      FALLBACK_TEAM_PIN: "1234", // Used only when testing offline in Local Demo mode
       MAX_VIDEO_UPLOAD_BYTES: 5 * 1024 * 1024 // 5 MB cap per manually uploaded MP4 video
     };
 
@@ -880,6 +881,7 @@
     // LocalStorage & SessionStorage Keys
     const STORAGE_KEYS = {
       UNLOCKED_TOKEN: "keysreviewer_unlocked_v1",
+      REMEMBER_AUTH: "keysreviewer_remember_auth_v1",
       CUSTOM_URL: "keysreviewer_custom_supabase_url",
       CUSTOM_KEY: "keysreviewer_custom_supabase_key",
       FORCE_LOCAL_DEMO: "keysreviewer_force_local_demo",
@@ -1216,57 +1218,75 @@
     };
 
     // ========================================================================
-    // 5. PASSCODE / PIN GATE & WORKSTATION LOCK
+    // 5. PASSCODE / PIN GATE & WORKSTATION LOCK (REAL SUPABASE AUTH)
     // ========================================================================
-    async function verifyPinGate() {
-      let requiredPin = (APP_CONFIG.FALLBACK_TEAM_PIN || "").trim();
-
-      if (state.mode === "supabase" && state.supabase) {
-        try {
-          const { data, error } = await state.supabase
-            .from("app_settings")
-            .select("value")
-            .eq("key", "team_pin")
-            .maybeSingle();
-          if (!error && data && typeof data.value === "string") {
-            requiredPin = data.value.trim();
-          }
-        } catch (_) {
-          // Ignore if app_settings table is not present
+    function createSupabaseClientWithStorage(url, key, rememberDevice = true) {
+      let useLocal = rememberDevice;
+      try {
+        const savedPref = localStorage.getItem(STORAGE_KEYS.REMEMBER_AUTH);
+        if (savedPref !== null) {
+          useLocal = savedPref !== "0";
         }
-      }
+      } catch (_) {}
 
+      return window.supabase.createClient(url, key, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          storage: useLocal ? window.localStorage : window.sessionStorage
+        }
+      });
+    }
+
+    async function verifyPinGate() {
+      // Local Demo Mode fallback PIN check
+      let requiredPin = (APP_CONFIG.FALLBACK_TEAM_PIN || "").trim();
       state.expectedPin = requiredPin;
+
       if (!requiredPin) {
         els.pinGateModal.classList.add("hidden");
-        return;
+        return true;
       }
 
       try {
-        const savedToken = localStorage.getItem(STORAGE_KEYS.UNLOCKED_TOKEN);
+        const savedToken =
+          localStorage.getItem(STORAGE_KEYS.UNLOCKED_TOKEN) ||
+          sessionStorage.getItem(STORAGE_KEYS.UNLOCKED_TOKEN);
         if (savedToken === btoa(`pin:${requiredPin}`)) {
           els.pinGateModal.classList.add("hidden");
-          return;
+          return true;
         }
       } catch (_) {}
 
       els.pinGateModal.classList.remove("hidden");
       setTimeout(() => els.pinInput.focus(), 60);
+      return false;
     }
 
-    function forgetPasscodeOnMachine() {
+    async function forgetPasscodeOnMachine() {
+      cleanupRealtimeAndPolling();
+
+      if (state.mode === "supabase" && state.supabase) {
+        try {
+          await state.supabase.auth.signOut();
+        } catch (_) {}
+      }
+
       try {
         localStorage.removeItem(STORAGE_KEYS.UNLOCKED_TOKEN);
+        sessionStorage.removeItem(STORAGE_KEYS.UNLOCKED_TOKEN);
       } catch (_) {}
+
       els.setupModal.classList.add("hidden");
-      if (state.expectedPin) {
-        els.pinInput.value = "";
-        els.pinError.classList.add("hidden");
-        els.pinGateModal.classList.remove("hidden");
-        setTimeout(() => els.pinInput.focus(), 60);
-      } else {
-        showToast("Saved passcode cleared on this machine.");
-      }
+      state.items = [];
+      state.selectedIds.clear();
+      renderWorkspace();
+
+      els.pinInput.value = "";
+      els.pinError.classList.add("hidden");
+      els.pinGateModal.classList.remove("hidden");
+      setTimeout(() => els.pinInput.focus(), 60);
+      showToast("Signed out and cleared saved passcode on this machine.");
     }
 
     // ========================================================================
@@ -1482,27 +1502,42 @@
       renderWorkspace();
     }
 
+    async function finishSupabaseBoot() {
+      const { error } = await state.supabase
+        .from("review_items")
+        .select("id")
+        .limit(1);
+      if (error) throw error;
+
+      els.pinGateModal.classList.add("hidden");
+      updateCloudBadge();
+      await loadWorkspaceItems();
+      subscribeToRealtimeChanges();
+    }
+
     async function connectBackend() {
       cleanupRealtimeAndPolling();
       const { url, key } = getResolvedCredentials();
 
       if (url && key && window.supabase && typeof window.supabase.createClient === "function") {
         try {
-          state.supabase = window.supabase.createClient(url, key, {
-            auth: { persistSession: false }
-          });
-          // Quick probe to verify table reachability
-          const { error } = await state.supabase
-            .from("review_items")
-            .select("id")
-            .limit(1);
-          if (error) throw error;
-
           state.mode = "supabase";
+          state.supabase = createSupabaseClientWithStorage(url, key, true);
           updateCloudBadge();
-          await verifyPinGate();
-          await loadWorkspaceItems();
-          subscribeToRealtimeChanges();
+
+          // Check if this browser already has a valid signed-in Supabase session
+          const { data: sessionData, error: sessionErr } = await state.supabase.auth.getSession();
+          if (sessionErr) throw sessionErr;
+
+          if (sessionData && sessionData.session) {
+            await finishSupabaseBoot();
+          } else {
+            // Wait at the lock screen before querying protected RLS tables
+            els.pinInput.value = "";
+            els.pinError.classList.add("hidden");
+            els.pinGateModal.classList.remove("hidden");
+            setTimeout(() => els.pinInput.focus(), 60);
+          }
           return;
         } catch (err) {
           console.warn("Falling back to Local Demo mode:", err);
@@ -1513,8 +1548,10 @@
       state.mode = "local";
       state.supabase = null;
       updateCloudBadge();
-      await verifyPinGate();
-      await loadWorkspaceItems();
+      const unlocked = await verifyPinGate();
+      if (unlocked) {
+        await loadWorkspaceItems();
+      }
     }
 
     // ========================================================================
@@ -2609,19 +2646,66 @@
         await connectBackend();
       });
 
-      // PIN Unlock Form
-      els.pinForm.addEventListener("submit", (e) => {
+// PIN / Supabase Auth Unlock Form
+      els.pinForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const entered = els.pinInput.value.trim();
+        if (!entered) return;
+
+        const rememberDevice = els.rememberDeviceCheckbox.checked;
+        const submitBtn = els.pinForm.querySelector('button[type="submit"]');
+
+        // 1. Real Supabase Server-Side Auth when in Supabase mode
+        if (state.mode === "supabase") {
+          const { url, key } = getResolvedCredentials();
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Unlocking...";
+          }
+          els.pinError.classList.add("hidden");
+
+          try {
+            try {
+              localStorage.setItem(STORAGE_KEYS.REMEMBER_AUTH, rememberDevice ? "1" : "0");
+            } catch (_) {}
+
+            // Re-init client with localStorage (remember checked) or sessionStorage (unchecked)
+            state.supabase = createSupabaseClientWithStorage(url, key, rememberDevice);
+
+            const { error } = await state.supabase.auth.signInWithPassword({
+              email: APP_CONFIG.AUTH_EMAIL,
+              password: entered
+            });
+
+            if (error) throw error;
+
+            els.pinInput.value = "";
+            await finishSupabaseBoot();
+          } catch (err) {
+            console.warn("Supabase login rejected:", err.message);
+            els.pinError.textContent = "Incorrect passcode. Please try again.";
+            els.pinError.classList.remove("hidden");
+            els.pinInput.select();
+          } finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Unlock Workspace";
+            }
+          }
+          return;
+        }
+
+        // 2. Offline / Local Demo Mode fallback
         if (entered === state.expectedPin) {
           els.pinError.classList.add("hidden");
           els.pinGateModal.classList.add("hidden");
-          if (els.rememberDeviceCheckbox.checked) {
-            try {
-              localStorage.setItem(STORAGE_KEYS.UNLOCKED_TOKEN, btoa(`pin:${state.expectedPin}`));
-            } catch (_) {}
-          }
+          try {
+            const targetStore = rememberDevice ? localStorage : sessionStorage;
+            targetStore.setItem(STORAGE_KEYS.UNLOCKED_TOKEN, btoa(`pin:${state.expectedPin}`));
+          } catch (_) {}
+          await loadWorkspaceItems();
         } else {
+          els.pinError.textContent = "Incorrect demo passcode. Please try again.";
           els.pinError.classList.remove("hidden");
           els.pinInput.select();
         }
