@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KeysReviewer v1.5</title>
+  <title>KeysReviewer v1.6</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cstyle%3E.f%7Bstroke:%23e60000%7D.s%7Bfill:%23fff%7D.c%7Bfill:%231e8205%7D@media(prefers-color-scheme:dark)%7B.f%7Bstroke:%23ff4d4d%7D.s%7Bfill:%231e242b%7D.c%7Bfill:%2339d353%7D%7D%3C/style%3E%3Crect class='s' x='28' y='152' width='444' height='256' rx='12'/%3E%3Cline class='f' x1='185' y1='414' x2='85' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Cline class='f' x1='315' y1='414' x2='415' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Crect class='f' x='24' y='148' width='452' height='264' rx='22' fill='none' stroke-width='26'/%3E%3Cpath class='c' d='M74 210c21-22 44-40 59-40 22 0 65 45 94 94C295 148 388 48 484 6 385 112 292 235 226 374c-9 16-24 18-38 2-33-56-72-118-114-166Z'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -389,7 +389,6 @@
         <!-- Main Image -->
         <img
           id="stageImage"
-          src=""
           alt="Review frame"
           draggable="false"
           class="w-full h-full object-contain select-none"
@@ -2624,12 +2623,15 @@
       els.prevBtn.disabled = count <= 1;
       els.nextBtn.disabled = count <= 1;
 
-      // Render either MP4 Video or 16:9 Image on the pure black stage
+// Render either MP4 Video or 16:9 Image on the pure black stage
       if (isVideoItem(activeItem)) {
+        // 1. Cleanly clear both src AND data-src on the image so returning to it reloads properly
         els.stageImage.classList.add("hidden");
+        els.stageImage.removeAttribute("data-src");
         els.stageImage.removeAttribute("src");
         els.imageSpinner.classList.add("hidden");
 
+        // 2. Load the MP4 video
         els.stageVideo.classList.remove("hidden");
         if (els.stageVideo.getAttribute("data-src") !== activeItem.image_url) {
           els.stageVideo.setAttribute("data-src", activeItem.image_url);
@@ -2637,16 +2639,30 @@
           els.stageVideo.load();
         }
       } else {
+        // 1. Abort any active MP4 network stream immediately by calling .load() after removing src
         pauseStageVideo();
         els.stageVideo.classList.add("hidden");
-        els.stageVideo.removeAttribute("src");
-        els.stageVideo.removeAttribute("data-src");
+        if (els.stageVideo.hasAttribute("src") || els.stageVideo.hasAttribute("data-src")) {
+          els.stageVideo.removeAttribute("data-src");
+          els.stageVideo.removeAttribute("src");
+          els.stageVideo.load(); // Forces browser to release the open HTTP video connection
+        }
 
+        // 2. Ensure the image loads whenever data-src OR the actual src attribute is missing/changed
         els.stageImage.classList.remove("hidden");
-        if (els.stageImage.getAttribute("data-src") !== activeItem.image_url) {
+        const needsImageLoad =
+          els.stageImage.getAttribute("data-src") !== activeItem.image_url ||
+          !els.stageImage.getAttribute("src");
+
+        if (needsImageLoad) {
           els.imageSpinner.classList.remove("hidden");
           els.stageImage.setAttribute("data-src", activeItem.image_url);
           els.stageImage.src = activeItem.image_url;
+
+          // Hide spinner immediately if browser serves the image synchronously from memory cache
+          if (els.stageImage.complete && els.stageImage.naturalWidth > 0) {
+            els.imageSpinner.classList.add("hidden");
+          }
         }
         recordMediaViewInSupabase(activeItem);
       }
@@ -2913,11 +2929,38 @@
     // ========================================================================
     function bindEvents() {
       // Image & Video stage events
-      els.stageImage.addEventListener("load", () => els.imageSpinner.classList.add("hidden"));
-      els.stageImage.addEventListener("error", () => els.imageSpinner.classList.add("hidden"));
+      els.stageImage.addEventListener("load", () => {
+        els.stageImage.removeAttribute("data-retried");
+        els.imageSpinner.classList.add("hidden");
+      });
+
+      // Log MP4 playback for the in-app monthly bandwidth meter
       els.stageVideo.addEventListener("play", () => {
         const activeItem = state.items[state.currentIndex];
         if (activeItem) recordMediaViewInSupabase(activeItem);
+      });
+
+      // Stage mouse movement for auto-hiding controls
+
+      els.stageImage.addEventListener("error", () => {
+        const targetUrl = els.stageImage.getAttribute("data-src");
+        // Ignore harmless error events fired when clearing src during MP4 playback
+        if (!targetUrl || !els.stageImage.hasAttribute("src")) {
+          els.imageSpinner.classList.add("hidden");
+          return;
+        }
+        // Auto-retry once if an aborted MP4 stream briefly interrupted the image fetch
+        if (!els.stageImage.hasAttribute("data-retried")) {
+          els.stageImage.setAttribute("data-retried", "1");
+          setTimeout(() => {
+            if (els.stageImage.getAttribute("data-src") === targetUrl) {
+              const sep = targetUrl.includes("?") ? "&" : "?";
+              els.stageImage.src = `${targetUrl}${sep}retry=${Date.now()}`;
+            }
+          }, 250);
+          return;
+        }
+        els.imageSpinner.classList.add("hidden");
       });
 
       // Stage mouse movement for auto-hiding controls
