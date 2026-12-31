@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KeysReviewer v1.6</title>
+  <title>KeysReviewer v1.7</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500'%3E%3Cstyle%3E.f%7Bstroke:%23e60000%7D.s%7Bfill:%23fff%7D.c%7Bfill:%231e8205%7D@media(prefers-color-scheme:dark)%7B.f%7Bstroke:%23ff4d4d%7D.s%7Bfill:%231e242b%7D.c%7Bfill:%2339d353%7D%7D%3C/style%3E%3Crect class='s' x='28' y='152' width='444' height='256' rx='12'/%3E%3Cline class='f' x1='185' y1='414' x2='85' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Cline class='f' x1='315' y1='414' x2='415' y2='468' stroke-width='26' stroke-linecap='round'/%3E%3Crect class='f' x='24' y='148' width='452' height='264' rx='22' fill='none' stroke-width='26'/%3E%3Cpath class='c' d='M74 210c21-22 44-40 59-40 22 0 65 45 94 94C295 148 388 48 484 6 385 112 292 235 226 374c-9 16-24 18-38 2-33-56-72-118-114-166Z'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -327,6 +327,19 @@
         <span class="hidden lg:inline">Notes</span>
       </button>
 
+      <!-- Dual-Monitor Presentation Window Button -->
+      <button
+        id="presentBtn"
+        type="button"
+        title="Open Dual-Monitor Presentation Display (P)"
+        class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+        disabled
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5"/>
+        </svg>
+        <span id="presentBtnLabel" class="hidden md:inline">Present</span>
+      </button>
       <!-- Clear All Button -->
       <button
         id="clearAllBtn"
@@ -353,6 +366,56 @@
       </button>
     </div>
   </header>
+
+  <!-- ===================================================================== -->
+  <!-- DUAL-MONITOR PRESENTER REMOTE BAR (Shown only while presenting)       -->
+  <!-- ===================================================================== -->
+  <div id="presenterBar" class="hidden h-10 shrink-0 bg-emerald-950/35 border-b border-emerald-800/50 px-3 sm:px-4 items-center justify-between gap-3 z-20 text-xs">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+      <span class="font-semibold text-emerald-300 uppercase tracking-wider text-[10px] shrink-0">On Screen</span>
+      <span id="presenterBarTitle" class="text-zinc-200 font-medium truncate">—</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Remote Video Controls (Shown automatically when active item is MP4) -->
+      <div id="presenterVideoControls" class="hidden items-center gap-1.5 mr-1 pr-2 border-r border-emerald-800/50">
+        <button
+          id="presenterPlayPauseBtn"
+          type="button"
+          title="Play / Pause video on presentation screen (Space)"
+          class="px-2.5 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 font-medium transition cursor-pointer"
+        >
+          Play
+        </button>
+        <button
+          id="presenterRestartBtn"
+          type="button"
+          title="Restart video from 0:00"
+          class="px-2 py-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition cursor-pointer"
+        >
+          Restart
+        </button>
+      </div>
+
+      <button
+        id="presenterFocusBtn"
+        type="button"
+        title="Bring presentation window to front"
+        class="px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer"
+      >
+        Focus Screen
+      </button>
+      <button
+        id="presenterStopBtn"
+        type="button"
+        title="Close presentation window"
+        class="px-2.5 py-1 rounded-md bg-red-950/70 hover:bg-red-900/80 text-red-200 border border-red-800/60 transition cursor-pointer"
+      >
+        End
+      </button>
+    </div>
+  </div>
 
   <!-- ===================================================================== -->
   <!-- MAIN WORKSPACE                                                        -->
@@ -631,6 +694,24 @@
             Clear Selection
           </button>
 
+          <!-- Toggle Grid / List Layout -->
+          <button
+            id="toggleThumbLayoutBtn"
+            type="button"
+            title="Switch between Grid cards and List rows with notes (L)"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 text-zinc-300 hover:text-white border border-zinc-800 transition cursor-pointer"
+          >
+            <!-- List Icon (shown when currently in Grid layout) -->
+            <svg id="iconLayoutList" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+            </svg>
+            <!-- Grid Icon (shown when currently in List layout) -->
+            <svg id="iconLayoutGrid" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
+            </svg>
+            <span id="toggleThumbLayoutLabel">List View</span>
+          </button>
+
           <!-- Select All / Deselect All Toggle -->
           <button
             id="selectAllGridBtn"
@@ -718,7 +799,7 @@
 
       <div class="space-y-2.5 text-xs">
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
-          <span class="text-zinc-300">Previous / Next item</span>
+          <span class="text-zinc-300">Previous / Next item (↑ / ↓ in List View)</span>
           <div class="flex items-center gap-1.5">
             <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">←</kbd>
             <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">→</kbd>
@@ -733,12 +814,30 @@
           <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">F</kbd>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Open dual-monitor Presentation Display</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">P</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
           <span class="text-zinc-300">Floating Notes drawer (in Fullscreen)</span>
           <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">N</kbd>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
           <span class="text-zinc-300">Toggle Thumbnails / Single View</span>
-          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">G</kbd>
+          <div class="flex items-center gap-1.5">
+            <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">G</kbd>
+            <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Enter</kbd>
+          </div>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Switch Grid / List layout (in Thumbnails)</span>
+          <kbd class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">L</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
+          <span class="text-zinc-300">Send chat note / New line in note</span>
+          <div class="flex items-center gap-1.5">
+            <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Enter</kbd>
+            <kbd class="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 font-mono text-zinc-200">Shift+Enter</kbd>
+          </div>
         </div>
         <div class="flex items-center justify-between py-1.5 border-b border-zinc-900">
           <span class="text-zinc-300">Delete current item (or selected thumbnails)</span>
@@ -756,7 +855,7 @@
 
       <div class="mt-4 p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-[11px] text-zinc-400 leading-relaxed space-y-1">
         <p>• <strong class="text-zinc-200">Video Cap:</strong> Manual video uploads must be <strong class="text-zinc-200">.mp4</strong> format and under <strong class="text-zinc-200">5 MB</strong> per video.</p>
-        <p>• <strong class="text-zinc-200">Reorder Sync:</strong> Dragging thumbnails in Grid View saves the new sequence for every workstation.</p>
+        <p>• <strong class="text-zinc-200">Reorder Sync:</strong> Dragging thumbnails in Thumbnails (Grid or List) saves the new sequence for every workstation.</p>
         <p>• <strong class="text-zinc-200">Revision Drop:</strong> Dropping an updated file with the exact same filename replaces the media while keeping its notes and position.</p>
       </div>
     </div>
@@ -998,7 +1097,8 @@
       FORCE_LOCAL_DEMO: "keysreviewer_force_local_demo",
       LAST_ACTIVE_FILENAME: "keysreviewer_last_filename",
       REVIEWER_NAME: "keysreviewer_reviewer_name_v1",
-      REVIEWER_CLIENT_ID: "keysreviewer_client_id_v1"
+      REVIEWER_CLIENT_ID: "keysreviewer_client_id_v1",
+      THUMB_LAYOUT: "keysreviewer_thumb_layout_v1"
     };
 
     // ========================================================================
@@ -1012,6 +1112,7 @@
       items: [], // { id, filename, storage_path, image_url, notes, sort_order, created_at, updated_at }
       currentIndex: 0,
       viewMode: "single", // 'single' | 'grid'
+      thumbLayout: "grid", // 'grid' | 'list'
       sidebarOpen: true,
       fsDrawerOpen: false,
       isFullscreen: false,
@@ -1029,7 +1130,10 @@
       expectedPin: "",
       reviewerName: "",
       clientId: "",
-      pendingActionAfterName: null
+      pendingActionAfterName: null,
+      presenterWin: null,
+      presenterWatchTimer: null,
+      presenterVideoPaused: true
     };
 
     const els = {
@@ -1070,6 +1174,15 @@
       iconSingle: document.getElementById("iconSingle"),
       toggleViewLabel: document.getElementById("toggleViewLabel"),
       toggleSidebarBtn: document.getElementById("toggleSidebarBtn"),
+      presentBtn: document.getElementById("presentBtn"),
+      presentBtnLabel: document.getElementById("presentBtnLabel"),
+      presenterBar: document.getElementById("presenterBar"),
+      presenterBarTitle: document.getElementById("presenterBarTitle"),
+      presenterVideoControls: document.getElementById("presenterVideoControls"),
+      presenterPlayPauseBtn: document.getElementById("presenterPlayPauseBtn"),
+      presenterRestartBtn: document.getElementById("presenterRestartBtn"),
+      presenterFocusBtn: document.getElementById("presenterFocusBtn"),
+      presenterStopBtn: document.getElementById("presenterStopBtn"),
       clearAllBtn: document.getElementById("clearAllBtn"),
       shortcutsHelpBtn: document.getElementById("shortcutsHelpBtn"),
 
@@ -1133,6 +1246,10 @@
       deleteSelectedCountLabel: document.getElementById("deleteSelectedCountLabel"),
       clearSelectionGridBtn: document.getElementById("clearSelectionGridBtn"),
       selectAllGridBtn: document.getElementById("selectAllGridBtn"),
+      toggleThumbLayoutBtn: document.getElementById("toggleThumbLayoutBtn"),
+      iconLayoutList: document.getElementById("iconLayoutList"),
+      iconLayoutGrid: document.getElementById("iconLayoutGrid"),
+      toggleThumbLayoutLabel: document.getElementById("toggleThumbLayoutLabel"),
       sortAzBtn: document.getElementById("sortAzBtn"),
       thumbnailsGrid: document.getElementById("thumbnailsGrid"),
 
@@ -1575,7 +1692,6 @@
       } else if (eventType === "UPDATE" && newRow) {
         const idx = state.items.findIndex((i) => i.id === newRow.id);
         if (idx !== -1) {
-          const keepLocalNote = isEditingNotes && newRow.id === activeId;
           state.items[idx] = {
             ...state.items[idx],
             ...newRow,
@@ -1967,22 +2083,6 @@
       els.fsSaveIndicator.textContent = text === "Saved" ? "All changes saved" : text;
     }
 
-    function scheduleNoteSave(newText) {
-      const currentItem = state.items[state.currentIndex];
-      if (!currentItem) return;
-
-      currentItem.notes = newText;
-      state.pendingNoteItemId = currentItem.id;
-      state.pendingNoteValue = newText;
-      updateFullscreenNoteBadge(currentItem);
-      setNoteSaveLabels("Saving...");
-
-      if (state.noteSaveTimer) clearTimeout(state.noteSaveTimer);
-      state.noteSaveTimer = setTimeout(() => {
-        flushPendingNoteSave();
-      }, 450);
-    }
-
     async function flushPendingNoteSave() {
       if (state.noteSaveTimer) {
         clearTimeout(state.noteSaveTimer);
@@ -2028,6 +2128,10 @@
         }
         state.clientId = cid;
         state.reviewerName = (localStorage.getItem(STORAGE_KEYS.REVIEWER_NAME) || "").trim();
+        const savedLayout = localStorage.getItem(STORAGE_KEYS.THUMB_LAYOUT);
+        if (savedLayout === "list" || savedLayout === "grid") {
+          state.thumbLayout = savedLayout;
+        }
       } catch (_) {
         state.clientId = "local";
         state.reviewerName = "";
@@ -2555,6 +2659,398 @@
     }
 
     // ========================================================================
+    // 10A. DUAL-MONITOR PRESENTATION DISPLAY ENGINE
+    // ========================================================================
+    function isPresenterActive() {
+      return Boolean(state.presenterWin && !state.presenterWin.closed);
+    }
+
+    function updatePresenterUI() {
+      const active = isPresenterActive();
+      const hasItems = state.items.length > 0;
+      const currentItem = hasItems ? state.items[state.currentIndex] : null;
+      const isVid = Boolean(currentItem && isVideoItem(currentItem));
+
+      if (els.presentBtn) {
+        els.presentBtn.disabled = !hasItems && !active;
+        els.presentBtn.className = active
+          ? "flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-700/70 transition cursor-pointer"
+          : "flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
+      }
+      if (els.presentBtnLabel) {
+        els.presentBtnLabel.textContent = active ? "Presenting" : "Present";
+      }
+
+      if (els.presenterBar) {
+        els.presenterBar.classList.toggle("hidden", !active);
+        els.presenterBar.classList.toggle("flex", active);
+      }
+
+      if (active && currentItem) {
+        const counter = `${String(state.currentIndex + 1).padStart(2, "0")} / ${String(state.items.length).padStart(2, "0")}`;
+        els.presenterBarTitle.textContent = `${counter} — ${currentItem.filename}`;
+        els.presenterVideoControls.classList.toggle("hidden", !isVid);
+        els.presenterVideoControls.classList.toggle("flex", isVid);
+        els.presenterPlayPauseBtn.textContent = state.presenterVideoPaused ? "Play" : "Pause";
+      } else if (active) {
+        els.presenterBarTitle.textContent = "Waiting for media...";
+        els.presenterVideoControls.classList.add("hidden");
+        els.presenterVideoControls.classList.remove("flex");
+      }
+    }
+
+    function sendCommandToPresenter(payload) {
+      if (!isPresenterActive()) return;
+      try {
+        state.presenterWin.postMessage(payload, "*");
+      } catch (_) {}
+    }
+
+    function syncPresenterWindow() {
+      if (!isPresenterActive()) return;
+      if (state.items.length === 0) {
+        sendCommandToPresenter({ type: "KR_CLEAR" });
+        return;
+      }
+      const activeItem = state.items[state.currentIndex];
+      if (!activeItem) return;
+
+      const isVid = isVideoItem(activeItem);
+      if (!isVid) {
+        recordMediaViewInSupabase(activeItem);
+      }
+
+      sendCommandToPresenter({
+        type: "KR_SHOW_ITEM",
+        url: activeItem.image_url,
+        filename: activeItem.filename,
+        isVideo: isVid,
+        counter: `${String(state.currentIndex + 1).padStart(2, "0")} / ${String(state.items.length).padStart(2, "0")}`
+      });
+    }
+
+    function closePresenterWindow() {
+      if (state.presenterWatchTimer) {
+        clearInterval(state.presenterWatchTimer);
+        state.presenterWatchTimer = null;
+      }
+      if (state.presenterWin && !state.presenterWin.closed) {
+        try {
+          state.presenterWin.close();
+        } catch (_) {}
+      }
+      state.presenterWin = null;
+      state.presenterVideoPaused = true;
+      updatePresenterUI();
+      if (state.viewMode === "grid") renderGrid();
+    }
+
+    function openOrFocusPresenterWindow() {
+      if (isPresenterActive()) {
+        state.presenterWin.focus();
+        syncPresenterWindow();
+        return;
+      }
+
+      const win = window.open(
+        "",
+        "KeysReviewerPresentationStage",
+        "popup=yes,width=1280,height=720,menubar=no,toolbar=no,location=no,status=no"
+      );
+
+      if (!win) {
+        showToast("Pop-up blocked — please allow pop-ups for KeysReviewer.", true);
+        return;
+      }
+
+      state.presenterWin = win;
+      state.presenterVideoPaused = true;
+
+      const stageHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>KeysReviewer - Presentation Window</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      background: #000000; color: #e4e4e7;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    body.idle { cursor: none; }
+    body.idle .hud { opacity: 0; pointer-events: none; }
+    #stage {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #000;
+    }
+    img, video {
+      width: 100%; height: 100%;
+      object-fit: contain; background: #000;
+    }
+    .hidden { display: none !important; }
+    .hud {
+      transition: opacity 0.25s ease;
+      position: fixed; z-index: 20;
+    }
+    #topRightHud {
+      top: 16px; right: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    #infoPill {
+      top: 16px; left: 16px;
+      background: rgba(0,0,0,0.72); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 6px 12px; border-radius: 10px;
+      font-size: 12px; color: #f4f4f5;
+      max-width: 65vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    button {
+      background: rgba(0,0,0,0.78); color: #fff;
+      border: 1px solid rgba(255,255,255,0.18);
+      padding: 8px 14px; border-radius: 10px;
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    button:hover { background: rgba(39,39,42,0.95); }
+    #emptyMsg {
+      color: #52525b; font-size: 14px; text-align: center; line-height: 1.6;
+    }
+    #spinner {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .ring {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 2px solid #27272a; border-top-color: #e4e4e7;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  <\/style>
+<\/head>
+<body>
+  <div id="stage">
+    <div id="emptyMsg">Drag this window to your presentation monitor<br/>and double-click (or click Fullscreen)</div>
+    <img id="pImg" class="hidden" alt="" draggable="false" />
+    <video id="pVid" class="hidden" controls playsinline preload="auto"><\/video>
+    <div id="spinner" class="hidden"><div class="ring"><\/div><\/div>
+  <\/div>
+
+  <div id="infoPill" class="hud hidden"><\/div>
+
+  <div id="topRightHud" class="hud">
+    <button id="toggleInfoBtn" type="button" title="Show / Hide Filename (I)">Filename: Off<\/button>
+    <button id="fsBtn" type="button" title="Toggle Fullscreen (F or Double-Click)">Fullscreen<\/button>
+  <\/div>
+
+  <script>
+    const pImg = document.getElementById("pImg");
+    const pVid = document.getElementById("pVid");
+    const emptyMsg = document.getElementById("emptyMsg");
+    const spinner = document.getElementById("spinner");
+    const infoPill = document.getElementById("infoPill");
+    const toggleInfoBtn = document.getElementById("toggleInfoBtn");
+    const fsBtn = document.getElementById("fsBtn");
+
+    let showInfo = false;
+    let currentLabel = "";
+    let idleTimer = null;
+
+    function wakeHud() {
+      document.body.classList.remove("idle");
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => document.body.classList.add("idle"), 2000);
+    }
+    window.addEventListener("mousemove", wakeHud);
+    window.addEventListener("mousedown", wakeHud);
+    wakeHud();
+
+    function updateInfoVisibility() {
+      infoPill.textContent = currentLabel;
+      infoPill.classList.toggle("hidden", !showInfo || !currentLabel);
+      toggleInfoBtn.textContent = showInfo ? "Filename: On" : "Filename: Off";
+    }
+
+    toggleInfoBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      showInfo = !showInfo;
+      updateInfoVisibility();
+    });
+
+    async function toggleFs() {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      } else {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+    }
+
+    fsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleFs();
+    });
+
+    document.getElementById("stage").addEventListener("dblclick", (e) => {
+      if (e.target.tagName.toLowerCase() === "video") return;
+      toggleFs();
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      fsBtn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+    });
+
+    function notifyOpener(msg) {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage(msg, "*");
+      }
+    }
+
+    pVid.addEventListener("play", () => notifyOpener({ type: "KR_PRESENTER_VIDEO_STATE", paused: false }));
+    pVid.addEventListener("pause", () => notifyOpener({ type: "KR_PRESENTER_VIDEO_STATE", paused: true }));
+    pVid.addEventListener("ended", () => notifyOpener({ type: "KR_PRESENTER_VIDEO_STATE", paused: true }));
+
+    pImg.addEventListener("load", () => {
+      pImg.removeAttribute("data-retried");
+      spinner.classList.add("hidden");
+    });
+
+    pImg.addEventListener("error", () => {
+      const targetUrl = pImg.getAttribute("data-src");
+      if (!targetUrl || !pImg.hasAttribute("src")) {
+        spinner.classList.add("hidden");
+        return;
+      }
+      if (!pImg.hasAttribute("data-retried")) {
+        pImg.setAttribute("data-retried", "1");
+        setTimeout(() => {
+          if (pImg.getAttribute("data-src") === targetUrl) {
+            const sep = targetUrl.includes("?") ? "&" : "?";
+            pImg.src = targetUrl + sep + "retry=" + Date.now();
+          }
+        }, 250);
+        return;
+      }
+      spinner.classList.add("hidden");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        toggleFs();
+      } else if (e.key === "i" || e.key === "I") {
+        e.preventDefault();
+        showInfo = !showInfo;
+        updateInfoVisibility();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+          e.preventDefault();
+          notifyOpener({ type: "KR_PRESENTER_NAV", delta: -1 });
+      } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+          e.preventDefault();
+          notifyOpener({ type: "KR_PRESENTER_NAV", delta: 1 });
+      } else if (e.key === " " && !pVid.classList.contains("hidden")) {
+        e.preventDefault();
+        if (pVid.paused) pVid.play().catch(() => {}); else pVid.pause();
+      }
+    });
+
+    window.addEventListener("message", (e) => {
+      const d = e.data || {};
+      if (d.type === "KR_CLEAR") {
+        pVid.pause();
+        pVid.removeAttribute("src");
+        pVid.removeAttribute("data-src");
+        pVid.load();
+        pVid.classList.add("hidden");
+        pImg.removeAttribute("src");
+        pImg.removeAttribute("data-src");
+        pImg.classList.add("hidden");
+        spinner.classList.add("hidden");
+        emptyMsg.classList.remove("hidden");
+        currentLabel = "";
+        updateInfoVisibility();
+      } else if (d.type === "KR_SHOW_ITEM") {
+        emptyMsg.classList.add("hidden");
+        currentLabel = d.counter + "  ·  " + d.filename;
+        updateInfoVisibility();
+
+        if (d.isVideo) {
+          pImg.classList.add("hidden");
+          pImg.removeAttribute("data-src");
+          pImg.removeAttribute("src");
+          spinner.classList.add("hidden");
+
+          pVid.classList.remove("hidden");
+          if (pVid.getAttribute("data-src") !== d.url) {
+            pVid.setAttribute("data-src", d.url);
+            pVid.src = d.url;
+            pVid.load();
+            notifyOpener({ type: "KR_PRESENTER_VIDEO_STATE", paused: true });
+          }
+        } else {
+          if (pVid.hasAttribute("src") || pVid.hasAttribute("data-src")) {
+            pVid.pause();
+            pVid.removeAttribute("data-src");
+            pVid.removeAttribute("src");
+            pVid.load();
+          }
+          pVid.classList.add("hidden");
+          pImg.classList.remove("hidden");
+
+          if (pImg.getAttribute("data-src") !== d.url || !pImg.getAttribute("src")) {
+            spinner.classList.remove("hidden");
+            pImg.setAttribute("data-src", d.url);
+            pImg.src = d.url;
+            if (pImg.complete && pImg.naturalWidth > 0) {
+              spinner.classList.add("hidden");
+            }
+          }
+        }
+      } else if (d.type === "KR_VIDEO_TOGGLE") {
+        if (!pVid.classList.contains("hidden")) {
+          if (pVid.paused) pVid.play().catch(() => {}); else pVid.pause();
+        }
+      } else if (d.type === "KR_VIDEO_RESTART") {
+        if (!pVid.classList.contains("hidden")) {
+          pVid.currentTime = 0;
+          pVid.play().catch(() => {});
+        }
+      } else if (d.type === "KR_VIDEO_SYNC") {
+        if (!pVid.classList.contains("hidden")) {
+          if (typeof d.currentTime === "number" && Math.abs(pVid.currentTime - d.currentTime) > 0.4) {
+            pVid.currentTime = d.currentTime;
+          }
+          if (d.paused === false && pVid.paused) pVid.play().catch(() => {});
+          if (d.paused === true && !pVid.paused) pVid.pause();
+        }
+      }
+    });
+  <\/script>
+<\/body>
+<\/html>`;
+
+      win.document.open();
+      win.document.write(stageHtml);
+      win.document.close();
+
+      if (state.presenterWatchTimer) clearInterval(state.presenterWatchTimer);
+      state.presenterWatchTimer = setInterval(() => {
+        if (!state.presenterWin || state.presenterWin.closed) {
+          closePresenterWindow();
+        }
+      }, 800);
+
+      // Default to Thumbnails slide-picker view when launching presentation mode
+      if (state.items.length > 1 && state.viewMode === "single") {
+        state.viewMode = "grid";
+      }
+
+      renderWorkspace();
+      showToast("Presentation window opened — drag it to your second monitor and click Fullscreen.");
+    }
+
+    // ========================================================================
     // 10. RENDERING, NAVIGATION & FULLSCREEN STAGE CONTROLS
     // ========================================================================
     function updateFullscreenNoteBadge(item) {
@@ -2579,6 +3075,8 @@
         els.headerCounter.classList.add("hidden");
         els.headerFilename.textContent = "No media loaded";
         els.headerFilename.title = "";
+        updatePresenterUI();
+        syncPresenterWindow();
         return;
       }
 
@@ -2600,6 +3098,9 @@
       els.fsFilename.textContent = activeItem.filename;
       els.sidebarFilenameSub.textContent = activeItem.filename;
       els.fsDrawerTitle.textContent = `Notes — ${activeItem.filename}`;
+
+      updatePresenterUI();
+      syncPresenterWindow();
 
       // Toggle between Single View and Grid View
       if (state.viewMode === "grid") {
@@ -2676,30 +3177,55 @@
       updateFullscreenNoteBadge(activeItem);
     }
 
+   function updateThumbLayoutButtonUI() {
+      const isList = state.thumbLayout === "list";
+      if (els.iconLayoutList) els.iconLayoutList.classList.toggle("hidden", isList);
+      if (els.iconLayoutGrid) els.iconLayoutGrid.classList.toggle("hidden", !isList);
+      if (els.toggleThumbLayoutLabel) {
+        els.toggleThumbLayoutLabel.textContent = isList ? "Grid View" : "List View";
+      }
+    }
+
     function renderGrid() {
       updateGridSelectionBar();
+      updateThumbLayoutButtonUI();
       els.thumbnailsGrid.innerHTML = "";
       const anySelected = state.selectedIds.size > 0;
+      const isList = state.thumbLayout === "list";
+
+      // Switch container classes dynamically between 4-col Grid and vertical List
+      els.thumbnailsGrid.className = isList
+        ? "flex flex-col gap-3.5 max-w-[1400px] mx-auto"
+        : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 max-w-[1800px] mx-auto";
 
       state.items.forEach((item, index) => {
         const isActive = index === state.currentIndex;
+        const isLiveOnScreen = isActive && isPresenterActive();
         const isSelected = state.selectedIds.has(item.id);
-        const hasNote = Boolean(item.notes && item.notes.trim().length > 0);
+        const entries = parseChatNotes(item.notes);
+        const hasNote = entries.length > 0;
         const isVid = isVideoItem(item);
 
         const card = document.createElement("div");
         card.draggable = true;
         card.dataset.index = String(index);
-        card.className = `group relative rounded-xl overflow-hidden bg-zinc-950 border transition cursor-pointer flex flex-col ${
-          isSelected
-            ? "border-sky-400 ring-2 ring-sky-400/35"
-            : isActive
-            ? "border-white/70 ring-1 ring-white/30"
-            : "border-zinc-800/90 hover:border-zinc-600"
-        }`;
+        card.className = `group relative rounded-xl overflow-hidden bg-zinc-950 border transition cursor-pointer flex ${
+            isList ? "flex-col sm:flex-row items-stretch" : "flex-col"
+          } ${
+            isSelected
+              ? "border-sky-400 ring-2 ring-sky-400/35"
+              : isLiveOnScreen
+              ? "border-emerald-400 ring-2 ring-emerald-400/40"
+              : isActive
+              ? "border-white/70 ring-1 ring-white/30"
+              : "border-zinc-800/90 hover:border-zinc-600"
+          }`;
 
+        // 16:9 Thumbnail Box (Full card width in Grid; fixed 16:9 left pane in List)
         const mediaBox = document.createElement("div");
-        mediaBox.className = "relative aspect-video bg-black flex items-center justify-center overflow-hidden";
+        mediaBox.className = isList
+          ? "relative w-full sm:w-64 md:w-72 lg:w-80 shrink-0 aspect-video bg-black flex items-center justify-center overflow-hidden"
+          : "relative aspect-video bg-black flex items-center justify-center overflow-hidden";
 
         if (isVid) {
           const vidThumb = document.createElement("video");
@@ -2729,7 +3255,14 @@
         indexBadge.textContent = String(index + 1).padStart(2, "0");
         mediaBox.appendChild(indexBadge);
 
-        // Multi-Select Checkbox Button (Top-Right)
+        if (isLiveOnScreen) {
+          const liveBadge = document.createElement("span");
+          liveBadge.className = "absolute top-2 left-11 px-2 py-0.5 rounded-md bg-emerald-500 text-black text-[10px] font-bold uppercase tracking-wider shadow pointer-events-none";
+          liveBadge.textContent = "On Screen";
+          mediaBox.appendChild(liveBadge);
+        }
+
+        // Multi-Select Checkbox Button (Top-Right of Thumbnail)
         const selectBtn = document.createElement("button");
         selectBtn.type = "button";
         selectBtn.title = isSelected ? "Deselect item" : "Select item (Shift-click for range)";
@@ -2750,30 +3283,14 @@
         });
         mediaBox.appendChild(selectBtn);
 
-        if (hasNote) {
+        if (hasNote && !isList) {
           const notePill = document.createElement("span");
           notePill.className = "absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-sky-500/20 backdrop-blur-sm border border-sky-400/40 text-[10px] font-medium text-sky-200 pointer-events-none";
-          notePill.textContent = "Notes";
+          notePill.textContent = entries.length > 1 ? `Notes (${entries.length})` : "Notes";
           mediaBox.appendChild(notePill);
         }
 
-        const footer = document.createElement("div");
-        footer.className = "px-3 py-2.5 bg-zinc-950 border-t border-zinc-900 flex items-center justify-between gap-2";
-
-        const footerText = document.createElement("div");
-        footerText.className = "min-w-0 flex-1 flex flex-col gap-0.5";
-
-        const title = document.createElement("p");
-        title.className = "text-xs font-medium text-zinc-100 truncate";
-        title.textContent = item.filename;
-        footerText.appendChild(title);
-
-        const notePreview = document.createElement("p");
-        notePreview.className = `text-[11px] truncate ${hasNote ? "text-sky-300/90" : "text-zinc-600"}`;
-        notePreview.textContent = hasNote ? formatPlainNotePreview(item.notes) : "No revision notes";
-        footerText.appendChild(notePreview);
-
-        // Quick Single-Item Delete Button in Card Footer
+        // Quick Single-Item Delete Button
         const quickDeleteBtn = document.createElement("button");
         quickDeleteBtn.type = "button";
         quickDeleteBtn.title = `Delete ${item.filename}`;
@@ -2784,20 +3301,111 @@
           promptDeleteItems([item.id]);
         });
 
-        footer.appendChild(footerText);
-        footer.appendChild(quickDeleteBtn);
-
         card.appendChild(mediaBox);
-        card.appendChild(footer);
 
-        card.addEventListener("click", (e) => {
+        if (isList) {
+          // LIST VIEW: Right-side column with Filename header + full Chat Notes thread
+          const rightPane = document.createElement("div");
+          rightPane.className = "flex-1 min-w-0 p-3.5 sm:p-4 bg-zinc-950 border-t sm:border-t-0 sm:border-l border-zinc-900 flex flex-col justify-between gap-2.5";
+
+          const topHeader = document.createElement("div");
+          topHeader.className = "flex items-center justify-between gap-2";
+
+          const titleWrap = document.createElement("div");
+          titleWrap.className = "min-w-0 flex items-center gap-2";
+
+          const title = document.createElement("p");
+          title.className = "text-xs sm:text-sm font-semibold text-zinc-100 truncate";
+          title.textContent = item.filename;
+          titleWrap.appendChild(title);
+
+          if (hasNote) {
+            const countBadge = document.createElement("span");
+            countBadge.className = "shrink-0 px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-[10px] font-medium text-sky-300";
+            countBadge.textContent = `${entries.length} note${entries.length === 1 ? "" : "s"}`;
+            titleWrap.appendChild(countBadge);
+          }
+
+          topHeader.appendChild(titleWrap);
+          topHeader.appendChild(quickDeleteBtn);
+
+          const notesListBox = document.createElement("div");
+          notesListBox.className = "flex-1 overflow-y-auto max-h-32 sm:max-h-36 space-y-1.5 pr-1";
+
+          if (!hasNote) {
+            const emptyMsg = document.createElement("p");
+            emptyMsg.className = "text-xs text-zinc-600 italic";
+            emptyMsg.textContent = "No revision notes";
+            notesListBox.appendChild(emptyMsg);
+          } else {
+            entries.forEach((entry) => {
+              const isMine =
+                (entry.cid && entry.cid === state.clientId) ||
+                (!entry.cid && state.reviewerName && entry.author.toLowerCase() === state.reviewerName.toLowerCase());
+
+              const msgRow = document.createElement("div");
+              msgRow.className = `rounded-lg px-2.5 py-1.5 text-xs leading-relaxed border whitespace-pre-wrap break-words ${
+                isMine
+                  ? "bg-sky-950/25 border-sky-900/50 text-zinc-100"
+                  : "bg-zinc-900/60 border-zinc-800/80 text-zinc-200"
+              }`;
+
+              if (entry.author) {
+                const authorStrong = document.createElement("strong");
+                authorStrong.className = isMine ? "text-sky-300 font-semibold" : "text-amber-300 font-semibold";
+                authorStrong.textContent = `${entry.author} - `;
+                msgRow.appendChild(authorStrong);
+              }
+
+              msgRow.appendChild(document.createTextNode(entry.text));
+              notesListBox.appendChild(msgRow);
+            });
+          }
+
+          rightPane.appendChild(topHeader);
+          rightPane.appendChild(notesListBox);
+          card.appendChild(rightPane);
+        } else {
+          // GRID VIEW: Compact bottom footer
+          const footer = document.createElement("div");
+          footer.className = "px-3 py-2.5 bg-zinc-950 border-t border-zinc-900 flex items-center justify-between gap-2";
+
+          const footerText = document.createElement("div");
+          footerText.className = "min-w-0 flex-1 flex flex-col gap-0.5";
+
+          const title = document.createElement("p");
+          title.className = "text-xs font-medium text-zinc-100 truncate";
+          title.textContent = item.filename;
+          footerText.appendChild(title);
+
+          const notePreview = document.createElement("p");
+          notePreview.className = `text-[11px] truncate ${hasNote ? "text-sky-300/90" : "text-zinc-600"}`;
+          notePreview.textContent = hasNote ? formatPlainNotePreview(item.notes) : "No revision notes";
+          footerText.appendChild(notePreview);
+
+          footer.appendChild(footerText);
+          footer.appendChild(quickDeleteBtn);
+          card.appendChild(footer);
+        }
+
+      card.addEventListener("click", (e) => {
           if (e.shiftKey || e.ctrlKey || e.metaKey || state.selectedIds.size > 0) {
             toggleThumbnailSelection(index, e.shiftKey);
             return;
           }
           state.currentIndex = index;
-          state.viewMode = "single";
+          if (!isPresenterActive()) {
+            state.viewMode = "single";
+          }
           renderWorkspace();
+        });
+
+        card.addEventListener("dblclick", () => {
+          if (isPresenterActive()) {
+            state.currentIndex = index;
+            state.viewMode = "single";
+            renderWorkspace();
+          }
         });
 
         // HTML5 Drag & Drop Reordering
@@ -2852,6 +3460,11 @@
 
         els.thumbnailsGrid.appendChild(card);
       });
+
+      const activeCard = els.thumbnailsGrid.querySelector(`[data-index="${state.currentIndex}"]`);
+      if (activeCard) {
+        activeCard.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
     }
 
     async function navigateStep(delta) {
@@ -2940,6 +3553,35 @@
         if (activeItem) recordMediaViewInSupabase(activeItem);
       });
 
+      // Sync Single View MP4 controls with the Presentation Display Window if open
+      els.stageVideo.addEventListener("play", () => {
+        sendCommandToPresenter({ type: "KR_VIDEO_SYNC", paused: false, currentTime: els.stageVideo.currentTime });
+      });
+      els.stageVideo.addEventListener("pause", () => {
+        sendCommandToPresenter({ type: "KR_VIDEO_SYNC", paused: true, currentTime: els.stageVideo.currentTime });
+      });
+      els.stageVideo.addEventListener("seeked", () => {
+        sendCommandToPresenter({ type: "KR_VIDEO_SYNC", paused: els.stageVideo.paused, currentTime: els.stageVideo.currentTime });
+      });
+
+      window.addEventListener("message", (e) => {
+        const d = e.data || {};
+        if (d.type === "KR_PRESENTER_VIDEO_STATE") {
+          state.presenterVideoPaused = Boolean(d.paused);
+          updatePresenterUI();
+          const activeItem = state.items[state.currentIndex];
+          if (!d.paused && activeItem) recordMediaViewInSupabase(activeItem);
+        } else if (d.type === "KR_PRESENTER_NAV") {
+          navigateStep(Number(d.delta) || 1);
+        }
+      });
+
+      window.addEventListener("beforeunload", () => {
+        if (isPresenterActive()) {
+          try { state.presenterWin.close(); } catch (_) {}
+        }
+      });
+
       // Stage mouse movement for auto-hiding controls
 
       els.stageImage.addEventListener("error", () => {
@@ -2997,6 +3639,24 @@
       els.toggleSidebarBtn.addEventListener("click", () => {
         state.sidebarOpen = !state.sidebarOpen;
         renderWorkspace({ preserveActiveNoteInput: true });
+      });
+
+      els.presentBtn.addEventListener("click", openOrFocusPresenterWindow);
+      els.presenterFocusBtn.addEventListener("click", openOrFocusPresenterWindow);
+      els.presenterStopBtn.addEventListener("click", closePresenterWindow);
+      els.presenterPlayPauseBtn.addEventListener("click", () => {
+        sendCommandToPresenter({ type: "KR_VIDEO_TOGGLE" });
+      });
+      els.presenterRestartBtn.addEventListener("click", () => {
+        sendCommandToPresenter({ type: "KR_VIDEO_RESTART" });
+      });
+
+      els.toggleThumbLayoutBtn.addEventListener("click", () => {
+        state.thumbLayout = state.thumbLayout === "grid" ? "list" : "grid";
+        try {
+          localStorage.setItem(STORAGE_KEYS.THUMB_LAYOUT, state.thumbLayout);
+        } catch (_) {}
+        renderGrid();
       });
 
       els.selectAllGridBtn.addEventListener("click", () => {
@@ -3287,7 +3947,7 @@
       });
 
       // Keyboard Shortcuts
-      window.addEventListener("keydown", (e) => {
+      window.addEventListener("keydown", async (e) => {
         if (!els.pinGateModal.classList.contains("hidden")) return;
 
         const tag = (document.activeElement?.tagName || "").toLowerCase();
@@ -3341,25 +4001,74 @@
 
         if (isTyping) return;
 
+        // Ignore global navigation shortcuts if a confirmation/info dialog is open
+        const anyDialogOpen =
+          !els.reviewerNameModal.classList.contains("hidden") ||
+          !els.videoFormatModal.classList.contains("hidden") ||
+          !els.shortcutsModal.classList.contains("hidden") ||
+          !els.deleteSingleModal.classList.contains("hidden") ||
+          !els.clearConfirmModal.classList.contains("hidden") ||
+          !els.setupModal.classList.contains("hidden");
+        if (anyDialogOpen) return;
+
         if (e.key === "ArrowLeft") {
           e.preventDefault();
           navigateStep(-1);
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
           navigateStep(1);
-        } else if (e.key === " " && state.viewMode === "single") {
+        } else if (e.key === "ArrowUp" && state.viewMode === "grid" && state.thumbLayout === "list") {
+          e.preventDefault();
+          navigateStep(-1);
+        } else if (e.key === "ArrowDown" && state.viewMode === "grid" && state.thumbLayout === "list") {
+          e.preventDefault();
+          navigateStep(1);
+        } else if (
+          e.key === "Enter" &&
+          !isPresenterActive() &&
+          state.items.length > 0 &&
+          (state.viewMode === "single" || state.selectedIds.size === 0)
+        ) {
+          // Don't hijack Enter if the user intentionally Tab-focused a <video> player control
+          if (tag === "video") return;
+
+          e.preventDefault();
+          if (document.activeElement && typeof document.activeElement.blur === "function") {
+            document.activeElement.blur();
+          }
+
+          await flushPendingNoteSave();
+          if (state.isFullscreen) exitStageFullscreen();
+
+          state.viewMode = state.viewMode === "grid" ? "single" : "grid";
+          if (state.viewMode === "single") {
+            state.selectedIds.clear();
+            state.lastSelectedThumbIndex = null;
+          }
+          renderWorkspace();
+        } else if (e.key === " ") {  
           const activeItem = state.items[state.currentIndex];
           if (activeItem && isVideoItem(activeItem)) {
-            e.preventDefault();
-            if (els.stageVideo.paused) {
-              els.stageVideo.play().catch(() => {});
-            } else {
-              els.stageVideo.pause();
+            if (isPresenterActive() && state.viewMode === "grid") {
+              e.preventDefault();
+              sendCommandToPresenter({ type: "KR_VIDEO_TOGGLE" });
+            } else if (state.viewMode === "single") {
+              e.preventDefault();
+              if (els.stageVideo.paused) {
+                els.stageVideo.play().catch(() => {});
+              } else {
+                els.stageVideo.pause();
+              }
             }
           }
         } else if (e.key === "f" || e.key === "F") {
           e.preventDefault();
           toggleStageFullscreen();
+        } else if (e.key === "p" || e.key === "P") {
+          if (state.items.length > 0 || isPresenterActive()) {
+            e.preventDefault();
+            openOrFocusPresenterWindow();
+          }
         } else if ((e.key === "n" || e.key === "N") && state.isFullscreen) {
           e.preventDefault();
           els.fsNotesToggleBtn.click();
@@ -3368,6 +4077,10 @@
             e.preventDefault();
             els.toggleViewBtn.click();
           }
+        } else if ((e.key === "l" || e.key === "L") && state.viewMode === "grid") {
+          e.preventDefault();
+          els.toggleThumbLayoutBtn.click();
+        
         } else if (e.key === "Delete" || e.key === "Backspace") {
           if (state.items.length > 0 && state.viewMode === "single" && e.key === "Delete") {
             e.preventDefault();
