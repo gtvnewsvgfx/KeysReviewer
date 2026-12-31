@@ -964,30 +964,42 @@
               <p id="usageStorageSub" class="text-[11px] text-zinc-500 mt-1">0 active files currently stored (resets nightly at midnight)</p>
             </div>
 
-            <!-- 2. Estimated Monthly Bandwidth / Egress (5 GB Cap) -->
+          <!-- 2. Estimated Monthly Uncached Bandwidth / Egress (5 GB Cap) -->
             <div>
               <div class="flex items-center justify-between text-xs mb-1">
-                <span class="text-zinc-300 font-medium">Est. Monthly Bandwidth (Egress)</span>
+                <span class="text-zinc-300 font-medium">Est. Uncached Egress (Origin)</span>
                 <span id="usageEgressText" class="font-mono text-[11px] text-zinc-300">— / 5.00 GB</span>
               </div>
               <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-zinc-800">
                 <div id="usageEgressBar" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
               </div>
-              <p class="text-[11px] text-zinc-500 mt-1">Tracks image & MP4 loads across workstations this calendar month</p>
+              <p class="text-[11px] text-zinc-500 mt-1">First-time media pulls from origin storage this month</p>
             </div>
 
-            <!-- 3. Cumulative Monthly Uploads Summary -->
+            <!-- 3. Estimated Monthly Cached Bandwidth / Egress (5 GB Cap) -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-zinc-300 font-medium">Est. Cached Egress (CDN Hits)</span>
+                <span id="usageCachedEgressText" class="font-mono text-[11px] text-zinc-300">— / 5.00 GB</span>
+              </div>
+              <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-zinc-800">
+                <div id="usageCachedEgressBar" class="h-full bg-violet-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <p class="text-[11px] text-zinc-500 mt-1">Repeat loads across workstations served via Supabase CDN</p>
+            </div>
+
+            <!-- 4. Cumulative Monthly Uploads Summary -->
             <div class="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-[11px]">
               <span class="text-zinc-400">Uploaded this month (Browser + Send To):</span>
               <span id="usageUploadsSummary" class="font-mono text-zinc-200">—</span>
             </div>
           </div>
 
-          <!-- Shown only if Step 6 SQL hasn't been run in Supabase yet -->
+          <!-- Shown only if 04 - Monthly Usage Tracking Setup SQL hasn't been run yet -->
           <div id="usageSqlMissingNotice" class="hidden p-3 rounded-xl bg-amber-950/30 border border-amber-800/50 text-[11px] text-amber-200/90 leading-relaxed">
-            <strong>Enable Usage Meters:</strong> Run the <strong>Step 6 Usage Tracking SQL</strong> in your Supabase SQL Editor once so KeysReviewer can read bucket file sizes and track monthly totals.
+            <strong>Enable Usage Meters:</strong> Run <strong>04 - Monthly Usage Tracking Setup</strong> in your Supabase SQL Editor once so KeysReviewer can read bucket file sizes and track monthly totals.
           </div>
-        </div>
+          </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-zinc-900 gap-2">
           <button
@@ -1084,8 +1096,9 @@
 
     // Supabase Free Tier Monthly Quotas (in bytes)
     const QUOTAS = {
-      STORAGE_LIMIT_BYTES: 1 * 1024 * 1024 * 1024, // 1.00 GB
-      EGRESS_LIMIT_BYTES: 5 * 1024 * 1024 * 1024   // 5.00 GB
+      STORAGE_LIMIT_BYTES: 1 * 1024 * 1024 * 1024,       // 1.00 GB
+      EGRESS_LIMIT_BYTES: 5 * 1024 * 1024 * 1024,        // 5.00 GB (Uncached)
+      CACHED_EGRESS_LIMIT_BYTES: 5 * 1024 * 1024 * 1024  // 5.00 GB (Cached)
     };
 
     // LocalStorage & SessionStorage Keys
@@ -1133,7 +1146,8 @@
       pendingActionAfterName: null,
       presenterWin: null,
       presenterWatchTimer: null,
-      presenterVideoPaused: true
+      presenterVideoPaused: true,
+      videoThumbCache: new Map()
     };
 
     const els = {
@@ -1289,6 +1303,8 @@
       usageStorageSub: document.getElementById("usageStorageSub"),
       usageEgressText: document.getElementById("usageEgressText"),
       usageEgressBar: document.getElementById("usageEgressBar"),
+      usageCachedEgressText: document.getElementById("usageCachedEgressText"),
+      usageCachedEgressBar: document.getElementById("usageCachedEgressBar"),
       usageUploadsSummary: document.getElementById("usageUploadsSummary"),
       usageSqlMissingNotice: document.getElementById("usageSqlMissingNotice")
     };
@@ -1818,8 +1834,8 @@
       }
     }
 
-    function applyMeterColor(barEl, pct, defaultClass) {
-      barEl.classList.remove("bg-emerald-400", "bg-sky-400", "bg-amber-400", "bg-red-500");
+function applyMeterColor(barEl, pct, defaultClass) {
+      barEl.classList.remove("bg-emerald-400", "bg-sky-400", "bg-violet-400", "bg-amber-400", "bg-red-500");
       if (pct >= 90) {
         barEl.classList.add("bg-red-500");
       } else if (pct >= 75) {
@@ -1845,6 +1861,7 @@
         const activeBytes = Number(data.active_storage_bytes) || 0;
         const activeCount = Number(data.active_file_count) || 0;
         const egressBytes = Number(data.monthly_egress_bytes) || 0;
+        const cachedEgressBytes = Number(data.monthly_cached_egress_bytes) || 0;
         const upBytes = Number(data.monthly_uploaded_bytes) || 0;
         const upCount = Number(data.monthly_upload_count) || 0;
 
@@ -1862,6 +1879,11 @@
         els.usageEgressText.textContent = `~${formatBytes(egressBytes)} / 5.00 GB (${egressPct.toFixed(1)}%)`;
         els.usageEgressBar.style.width = `${Math.max(egressPct, egressBytes > 0 ? 1.5 : 0)}%`;
         applyMeterColor(els.usageEgressBar, egressPct, "bg-sky-400");
+
+        const cachedEgressPct = Math.min(100, (cachedEgressBytes / QUOTAS.CACHED_EGRESS_LIMIT_BYTES) * 100);
+        els.usageCachedEgressText.textContent = `~${formatBytes(cachedEgressBytes)} / 5.00 GB (${cachedEgressPct.toFixed(1)}%)`;
+        els.usageCachedEgressBar.style.width = `${Math.max(cachedEgressPct, cachedEgressBytes > 0 ? 1.5 : 0)}%`;
+        applyMeterColor(els.usageCachedEgressBar, cachedEgressPct, "bg-violet-400");
 
         els.usageUploadsSummary.textContent = `${formatBytes(upBytes)} (${upCount} file${upCount === 1 ? "" : "s"})`;
       } catch (_) {
@@ -1952,7 +1974,7 @@
 
             const { error: upErr } = await state.supabase.storage
               .from(APP_CONFIG.BUCKET_NAME)
-              .upload(storagePath, file, { contentType, upsert: false });
+              .upload(storagePath, file, { cacheControl: "86400", contentType, upsert: false });
 
             if (upErr) throw upErr;
 
@@ -2566,13 +2588,10 @@
 
       try {
         if (state.mode === "supabase" && state.supabase) {
-          const storagePaths = itemsToDelete.map((i) => i.storage_path).filter(Boolean);
-          if (storagePaths.length > 0) {
-            await state.supabase.storage
-              .from(APP_CONFIG.BUCKET_NAME)
-              .remove(storagePaths)
-              .catch(() => {});
-          }
+          const storagePaths = itemsToDelete.flatMap((i) => {
+            if (!i.storage_path) return [];
+            return isVideoItem(i) ? [i.storage_path, `${i.storage_path}.thumb.jpg`] : [i.storage_path];
+          });
           const { error } = await state.supabase
             .from("review_items")
             .delete()
@@ -2620,12 +2639,15 @@
       pauseStageVideo();
 
       try {
-        if (state.mode === "supabase" && state.supabase) {
-          const paths = state.items.map((i) => i.storage_path).filter(Boolean);
-          if (paths.length > 0) {
+       if (state.mode === "supabase" && state.supabase) {
+          const storagePaths = state.items.flatMap((i) => {
+            if (!i.storage_path) return [];
+            return isVideoItem(i) ? [i.storage_path, `${i.storage_path}.thumb.jpg`] : [i.storage_path];
+          });
+          if (storagePaths.length > 0) {
             await state.supabase.storage
               .from(APP_CONFIG.BUCKET_NAME)
-              .remove(paths)
+              .remove(storagePaths)
               .catch(() => {});
           }
           const ids = state.items.map((i) => i.id);
@@ -2834,7 +2856,7 @@
   <div id="stage">
     <div id="emptyMsg">Drag this window to your presentation monitor<br/>and double-click (or click Fullscreen)</div>
     <img id="pImg" class="hidden" alt="" draggable="false" />
-    <video id="pVid" class="hidden" controls playsinline preload="auto"><\/video>
+    <video id="pVid" class="hidden" controls playsinline preload="metadata"><\/video>
     <div id="spinner" class="hidden"><div class="ring"><\/div><\/div>
   <\/div>
 
@@ -3228,18 +3250,65 @@
           : "relative aspect-video bg-black flex items-center justify-center overflow-hidden";
 
         if (isVid) {
-          const vidThumb = document.createElement("video");
-          vidThumb.src = item.image_url;
-          vidThumb.muted = true;
-          vidThumb.playsInline = true;
-          vidThumb.preload = "metadata";
-          vidThumb.className = "w-full h-full object-contain pointer-events-none";
-          mediaBox.appendChild(vidThumb);
+          const thumbUrl = `${item.image_url}.thumb.jpg`;
+          const cachedPoster = state.videoThumbCache.get(item.image_url);
+
+          const renderVideoFallback = () => {
+            const vidThumb = document.createElement("video");
+            vidThumb.crossOrigin = "anonymous";
+            vidThumb.src = `${item.image_url}#t=0.001`;
+            vidThumb.muted = true;
+            vidThumb.playsInline = true;
+            vidThumb.preload = "metadata";
+            vidThumb.className = "w-full h-full object-contain pointer-events-none";
+
+            vidThumb.addEventListener(
+              "loadeddata",
+              () => {
+                try {
+                  if (vidThumb.videoWidth > 0 && vidThumb.videoHeight > 0) {
+                    const c = document.createElement("canvas");
+                    const scale = Math.min(1, 640 / vidThumb.videoWidth);
+                    c.width = Math.round(vidThumb.videoWidth * scale);
+                    c.height = Math.round(vidThumb.videoHeight * scale);
+                    c.getContext("2d").drawImage(vidThumb, 0, 0, c.width, c.height);
+                    state.videoThumbCache.set(item.image_url, c.toDataURL("image/jpeg", 0.78));
+                  }
+                } catch (_) {}
+              },
+              { once: true }
+            );
+
+            mediaBox.replaceChildren(vidThumb);
+            mediaBox.appendChild(indexBadge);
+            if (isLiveOnScreen) mediaBox.appendChild(liveBadge);
+            mediaBox.appendChild(selectBtn);
+            mediaBox.appendChild(vidBadge);
+          };
 
           const vidBadge = document.createElement("span");
           vidBadge.className = "absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-mono text-sky-300 flex items-center gap-1";
           vidBadge.innerHTML = `<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>MP4`;
-          mediaBox.appendChild(vidBadge);
+
+          if (cachedPoster) {
+            const posterImg = document.createElement("img");
+            posterImg.src = cachedPoster;
+            posterImg.alt = item.filename;
+            posterImg.draggable = false;
+            posterImg.className = "w-full h-full object-contain pointer-events-none";
+            mediaBox.appendChild(posterImg);
+            mediaBox.appendChild(vidBadge);
+          } else {
+            const thumbImg = document.createElement("img");
+            thumbImg.src = thumbUrl;
+            thumbImg.alt = item.filename;
+            thumbImg.loading = "lazy";
+            thumbImg.draggable = false;
+            thumbImg.className = "w-full h-full object-contain pointer-events-none";
+            thumbImg.addEventListener("error", renderVideoFallback, { once: true });
+            mediaBox.appendChild(thumbImg);
+            mediaBox.appendChild(vidBadge);
+          }
         } else {
           const img = document.createElement("img");
           img.src = item.image_url;
